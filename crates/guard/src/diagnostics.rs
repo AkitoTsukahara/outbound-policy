@@ -32,6 +32,14 @@ pub struct Diagnostics {
     labels: Labels,
     aliases: BTreeMap<String, String>,
     dropped: u64,
+    stable: Option<StableAliases>,
+}
+
+// Keep only one temporary pseudonym. Never export the secret or the raw map.
+struct StableAliases {
+    key: [u8; 32],
+    scope: String,
+    current: String,
 }
 
 #[must_use]
@@ -118,6 +126,23 @@ impl Diagnostics {
         })
     }
 
+    /// Start a new recorder using a locally managed random key. Reuse the
+    /// same key only for recordings intended to be compared.
+    pub fn with_alias_key(labels: Labels, key: [u8; 32]) -> Result<Self, ReasonCode> {
+        let mut diagnostics = Self::new(labels)?;
+        let tag = blake3::keyed_hash(&key, b"outbound-policy/alias-scope/v1").to_hex();
+        diagnostics.stable = Some(StableAliases {
+            key,
+            scope: format!("map-{}", &tag[..32]),
+            current: String::new(),
+        });
+        Ok(diagnostics)
+    }
+
+    pub fn alias_scope(&self) -> Option<&str> {
+        self.stable.as_ref().map(|s| s.scope.as_str())
+    }
+
     pub fn dropped(&self) -> u64 {
         self.dropped
     }
@@ -128,6 +153,11 @@ impl Diagnostics {
         };
         if public && let Some(approved) = self.labels.public_origins.get(&origin) {
             return Destination::PublicOrigin(approved);
+        }
+        if let Some(stable) = &mut self.stable {
+            let id = blake3::keyed_hash(&stable.key, origin.as_bytes()).to_hex();
+            stable.current = format!("{}-{}", stable.scope, &id[..32]);
+            return Destination::LocalAlias(&stable.current);
         }
         // Do not let untrusted hosts grow the local alias table without bound.
         let count = self.aliases.len();

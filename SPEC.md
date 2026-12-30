@@ -92,7 +92,7 @@
 - `notification` は `none`、`policy_violation`、`guard_blocked` のいずれか。ガード拒否を優先し、通常判定と該当 ID は別に保持する。入力不正では通常判定に理由が残り、ガードは `not_run` となる。
 - `Labels` に登録されたクライアント ID と呼び出し箇所 ID だけを表示する。メソッドは GET、HEAD、POST、PUT、DELETE、PATCH、OPTIONS、TRACE、CONNECT 以外を UNKNOWN とする。設定の版、ルール ID、登録ラベルには機密を含めない。
 - 明示登録した公開 Origin はガード通過時だけ表示する。内部例外を使った場合は `internal_exception` が真となり、公開用の登録があっても別名にする。入力不正は unknown とする。
-- 別名は 1 つの Diagnostics インスタンス内で正規化した Origin ごとに割り当てる。上限 4096 件を超えた新規宛先は unknown にする。別インスタンスの同じ別名を同一ホストと見なさない。永続化と期間比較は集計側の責務とする。
+- 既定の別名は 1 つの Diagnostics インスタンス内で正規化した Origin ごとに割り当てる。上限 4096 件を超えた新規宛先は unknown にする。別インスタンスの同じ別名を同一ホストと見なさない。別のプロセスで同じ宛先を照合する場合は [鍵付き別名](docs/inventory.md) を使用する。
 
 ### 診断と差分の契約
 

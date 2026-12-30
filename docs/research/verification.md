@@ -114,7 +114,7 @@ for (const input of inputs) {
 
 [隔離試験の結果](https://github.com/AkitoTsukahara/outbound-policy/actions/runs/52726385678) では、[同一の HTTPS 試験環境](../../crates/guard/tests/isolated.rs) で下表の 15 ケースが一致した。設定版は billing-07。許可対象、未登録、明示拒否の 3 クライアントを同一設定に置き、モードだけを切り替えた。M04 は未承認内部 IP、M05 は不完全な解決結果を注入した。送信時はサーバーの HTTP 受信とイベントの一致を確認し、遮断時は接続試行と受け入れの両方がないことを確認した。
 
-[診断の通常試験](../../crates/guard/tests/diagnostics.rs) は E01 と E02 のコールバック部分を検証する。機密値のマーカーはイベント JSON に出現せず、コールバックの失敗時も通信結果を保持して欠損を 1 件ずつ数えた。集計出力と下書きの E01〜E04 は #8 で検証する。
+[診断の通常試験](../../crates/guard/tests/diagnostics.rs) は E01 と E02 のコールバック部分を検証する。機密値のマーカーはイベント JSON に出現せず、コールバックの失敗時も通信結果を保持して欠損を 1 件ずつ数えた。[棚卸しの試験](../../crates/inventory/tests/inventory.rs) では [2 期間の固定データ](../../fixtures/inventory) を使い、E01〜E04 の集計・下書き部分を検証した。未登録 Origin と不正な項目の拒否、機密マーカーの非出力、欠損時の比較停止、入力順を逆転した JSON・テキストの一致、承認前の候補を設定として読み込めないことを確認した。再現には `cargo test --locked -p outbound-policy-inventory` を使う。
 
 同じ `billing` 設定で各ケースを 1 回ずつ実行する。表の数値は **HTTP 送信件数 / 通常違反通知件数 / ガード拒否通知件数**。通常違反とガード拒否が重なる場合はガードを優先する。Enforce で DNS 前に通常拒否が確定したときはガード結果を推測しない。
 

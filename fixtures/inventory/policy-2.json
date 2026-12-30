@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "policy_version": "billing-02",
+  "mode": "discovery",
+  "rules": [
+    {
+      "id": "old",
+      "effect": "allow",
+      "client": "billing",
+      "origin": "https://old.example",
+      "methods": [
+        "POST"
+      ]
+    }
+  ]
+}

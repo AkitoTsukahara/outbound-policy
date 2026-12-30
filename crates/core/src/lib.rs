@@ -65,7 +65,7 @@ pub enum ConfigError {
 /// A structurally valid configuration. URL and network semantics are not checked here.
 pub struct Policy(Config);
 
-fn valid_id(value: &str) -> bool {
+pub fn valid_id(value: &str) -> bool {
     (1..=64).contains(&value.len())
         && value
             .bytes()
@@ -129,7 +129,7 @@ pub struct RequestObservation<'a> {
     pub resolution: Resolution<'a>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ReasonCode {
     ExplicitAllow,
@@ -152,7 +152,7 @@ pub enum ReasonCode {
     ConfigInvalid,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Verdict {
     Allow,
@@ -162,7 +162,8 @@ pub enum Verdict {
 }
 
 /// Ordinary policy result only. This is never permission to send HTTP data.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Decision {
     pub verdict: Verdict,
     pub reason: ReasonCode,
