@@ -22,7 +22,7 @@ fn main() {
     )
     .unwrap();
     let url = "https://notify.example/v1/invoices";
-    let mut diagnostics = Diagnostics::new(Labels {
+    let diagnostics = Diagnostics::new(Labels {
         clients: ["billing".into()].into(),
         ..Labels::default()
     })

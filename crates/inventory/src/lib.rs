@@ -59,6 +59,8 @@ pub struct Key {
 pub struct Counts {
     pub total: u64,
     pub sent: u64,
+    #[serde(default)]
+    pub sent_no_match: u64,
     pub blocked: u64,
     #[serde(default)]
     pub connection_failures: u64,
@@ -80,7 +82,7 @@ pub struct Row {
     pub(crate) decisions: BTreeMap<String, BTreeSet<Decision>>,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(PartialEq, Eq, Deserialize, Serialize)]
 pub struct Draft {
     pub client: String,
     pub origin: String,
@@ -114,7 +116,6 @@ pub struct Collector<'a> {
     window: Window,
     approved_origins: BTreeSet<String>,
     rows: BTreeMap<Key, Row>,
-    candidates: BTreeMap<(String, String), BTreeSet<String>>,
     recorded: u64,
     rejected: u64,
     unattributed: u64,
@@ -168,7 +169,11 @@ impl Counts {
     fn add<D: Borrow<Decision>>(&mut self, event: &Report<'_, D>) {
         self.total += 1;
         match event.outcome {
-            Outcome::Sent => self.sent += 1,
+            Outcome::Sent => {
+                self.sent += 1;
+                self.sent_no_match +=
+                    u64::from(event.policy_decision.borrow().reason == ReasonCode::NoMatch);
+            }
             Outcome::Failed(ReasonCode::ConnectionFailed) => self.connection_failures += 1,
             Outcome::DeliveryUnknown => self.delivery_unknown += 1,
             Outcome::NotSent | Outcome::Failed(_) => self.blocked += 1,
@@ -220,7 +225,6 @@ impl<'a> Collector<'a> {
             window,
             approved_origins,
             rows: BTreeMap::new(),
-            candidates: BTreeMap::new(),
             recorded: 0,
             rejected: 0,
             unattributed: 0,
@@ -360,19 +364,6 @@ impl<'a> Collector<'a> {
             self.unattributed += 1;
             return Ok(());
         };
-        if let Endpoint::PublicOrigin(origin) = &destination
-            && event.mode == Mode::Discovery
-            && matches!(event.outcome, Outcome::Sent)
-            && decision.verdict == Verdict::Deny
-            && decision.reason == ReasonCode::NoMatch
-            && decision.rule_ids.is_empty()
-            && method != "UNKNOWN"
-        {
-            self.candidates
-                .entry((client.to_owned(), origin.clone()))
-                .or_default()
-                .insert(method.to_owned());
-        }
         let key = Key {
             client: client.into(),
             destination,
@@ -413,24 +404,43 @@ impl<'a> Collector<'a> {
             }
         }
         let drafts = self
-            .candidates
-            .into_iter()
-            .map(|((client, origin), methods)| Draft {
-                related_rule_ids: policy
-                    .rules()
+            .rows
+            .values()
+            .filter_map(|row| {
+                let Endpoint::PublicOrigin(origin) = &row.key.destination else {
+                    return None;
+                };
+                if policy.mode() != Mode::Discovery {
+                    return None;
+                }
+                let methods: BTreeSet<_> = row
+                    .methods
                     .iter()
-                    .filter(|r| r.client == client && self.origins[r.id.as_str()] == origin)
-                    .map(|r| r.id.clone())
-                    .collect(),
-                client,
-                origin,
-                methods,
-                path_review_required: true,
-                approved: false,
+                    .filter(|(m, c)| m.as_str() != "UNKNOWN" && c.sent_no_match > 0)
+                    .map(|(m, _)| m.clone())
+                    .collect();
+                if methods.is_empty() {
+                    return None;
+                }
+                let client = row.key.client.clone();
+                let origin = origin.clone();
+                Some(Draft {
+                    related_rule_ids: policy
+                        .rules()
+                        .iter()
+                        .filter(|r| r.client == client && self.origins[r.id.as_str()] == origin)
+                        .map(|r| r.id.clone())
+                        .collect(),
+                    client,
+                    origin,
+                    methods,
+                    path_review_required: true,
+                    approved: false,
+                })
             })
             .collect();
         Inventory {
-            schema_version: 2,
+            schema_version: 3,
             policy_version: policy.version().into(),
             mode: policy.mode(),
             incomplete: self.rejected > 0

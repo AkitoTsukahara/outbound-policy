@@ -21,7 +21,14 @@ struct Snapshot {
 
 fn consistent(c: &Counts) -> bool {
     let sum = |m: &BTreeMap<ReasonCode, u64>| m.values().try_fold(0u64, |n, v| n.checked_add(*v));
+    let misses = c
+        .policy
+        .get(&ReasonCode::NoMatch)
+        .copied()
+        .unwrap_or_default();
     c.total > 0
+        && c.sent_no_match <= c.sent.min(misses)
+        && misses - c.sent_no_match <= c.total.saturating_sub(c.sent)
         && c.internal_exception <= c.total
         && c.sent
             .checked_add(c.blocked)
@@ -33,6 +40,35 @@ fn consistent(c: &Counts) -> bool {
         && sum(&c.guard_blocks).is_some_and(|n| n <= c.blocked)
 }
 
+fn method_totals_match(row: &Row) -> bool {
+    let matches = |field: fn(&Counts) -> u64| {
+        row.methods
+            .values()
+            .try_fold(0u64, |n, c| n.checked_add(field(c)))
+            == Some(field(&row.counts))
+    };
+    let reasons_match = |field: fn(&Counts) -> &BTreeMap<ReasonCode, u64>| {
+        let mut totals = BTreeMap::new();
+        for (reason, count) in row.methods.values().flat_map(field) {
+            let n = totals.entry(*reason).or_insert(0u64);
+            let Some(sum) = n.checked_add(*count) else {
+                return false;
+            };
+            *n = sum;
+        }
+        &totals == field(&row.counts)
+    };
+    reasons_match(|c| &c.policy)
+        && reasons_match(|c| &c.guard_blocks)
+        && matches(|c| c.total)
+        && matches(|c| c.sent)
+        && matches(|c| c.blocked)
+        && matches(|c| c.delivery_unknown)
+        && matches(|c| c.connection_failures)
+        && matches(|c| c.internal_exception)
+        && matches(|c| c.sent_no_match)
+}
+
 impl Collector<'_> {
     /// Recheck every displayed identifier and destination against an independently
     /// supplied scope. Never accept a disclosure list from the report itself.
@@ -40,7 +76,7 @@ impl Collector<'_> {
         let saved: Snapshot = serde_json::from_str(text).map_err(|_| Error::InvalidEvent)?;
         if self.recorded != 0
             || self.rejected != 0
-            || !matches!(saved.schema_version, 1 | 2)
+            || !matches!(saved.schema_version, 1..=3)
             || saved.window != self.window
             || saved.mode != self.policy.policy().mode()
             || saved.policy_version != self.policy.policy().version()
@@ -62,19 +98,11 @@ impl Collector<'_> {
                 || row.first_seen > row.last_seen
                 || row.methods.is_empty()
                 || !consistent(&row.counts)
-                || row
-                    .methods
-                    .values()
-                    .try_fold(0u64, |n, c| n.checked_add(c.connection_failures))
-                    != Some(row.counts.connection_failures)
+                || !method_totals_match(&row)
+                || (saved.schema_version < 3 && row.counts.sent_no_match != 0)
                 || !row.methods.values().all(consistent)
                 || !row.methods.keys().all(|m| known_method(m))
                 || !row.decisions.keys().eq(row.methods.keys())
-                || row
-                    .methods
-                    .values()
-                    .try_fold(0u64, |n, c| n.checked_add(c.total))
-                    != Some(row.counts.total)
                 || !row
                     .matched_rules
                     .iter()
@@ -99,34 +127,13 @@ impl Collector<'_> {
         {
             return Err(Error::InvalidEvent);
         }
-        for draft in saved.drafts {
-            let key = Key {
-                client: draft.client.clone(),
-                destination: Endpoint::PublicOrigin(draft.origin.clone()),
-            };
-            let row = self.rows.get(&key).ok_or(Error::InvalidEvent)?;
-            if saved.mode != Mode::Discovery
-                || draft.approved
-                || !draft.path_review_required
-                || draft.methods.is_empty()
-                || !draft.methods.iter().all(|m| {
-                    m != "UNKNOWN"
-                        && row.methods.get(m).is_some_and(|c| {
-                            c.sent > 0 && c.policy.get(&ReasonCode::NoMatch).is_some_and(|n| *n > 0)
-                        })
-                })
-            {
-                return Err(Error::InvalidEvent);
-            }
-            self.candidates
-                .insert((draft.client, draft.origin), draft.methods);
-        }
         self.connection_failures = saved.connection_failures;
         self.recorded = saved.recorded;
         self.rejected = saved.rejected;
         self.unattributed = saved.unattributed;
         let result = self.finish();
-        if saved.incomplete != result.incomplete
+        if saved.drafts != result.drafts
+            || saved.incomplete != result.incomplete
             || saved.unobserved_allow_ids != result.unobserved_allow_ids
         {
             return Err(Error::InvalidEvent);

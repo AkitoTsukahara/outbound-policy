@@ -136,3 +136,14 @@ for (const version of [1,2]) {
   current.data = JSON.stringify([a.event]);
   assert.match(command(['ide'], JSON.stringify({op:'review', current, previous}), 0).report, /新規違反/);
 }
+
+const mock = scenario => ({...config, binary:root + '/fixtures/mock-webhook.py', profile:'/' + scenario});
+for (const [i, [,expected,valid]] of JSON.parse(read('fixtures/webhook-replies.json')).entries()) {
+  const result = postJson(mock(i), {});
+  if (valid) assert.deepEqual(await result, expected);
+  else await assert.rejects(result, /^Error: delivery_unknown$/);
+}
+for (const mode of ['overflow', 'partial']) {
+  await assert.rejects(postJson(mock(mode), {}), /^Error: delivery_unknown$/);
+}
+await assert.rejects(postJson({...config,binary:dir+'/missing'}, {}), /^Error: adapter_unavailable$/);

@@ -1,0 +1,18 @@
+[
+  [0, {"protocol_version":1,"status":204,"error":null}, true],
+  [0, {"protocol_version":1,"status":503,"error":null}, true],
+  [1, {"protocol_version":1,"status":null,"error":"no_match"}, true],
+  [1, {"protocol_version":1,"status":null,"error":"delivery_unknown"}, true],
+  [1, {"protocol_version":1,"status":200,"error":null}, false],
+  [0, {"protocol_version":1,"status":null,"error":"no_match"}, false],
+  [0, {"protocol_version":1,"status":200}, false],
+  [1, {"protocol_version":1,"error":"no_match"}, false],
+  [0, {"protocol_version":1,"status":0,"error":null}, false],
+  [0, {"protocol_version":1,"status":600,"error":null}, false],
+  [0, {"protocol_version":1,"status":"200","error":null}, false],
+  [0, {"protocol_version":1,"status":200,"error":"no_match"}, false],
+  [0, {"protocol_version":2,"status":200,"error":null}, false],
+  [0, {"status":200,"error":null}, false],
+  [1, {"protocol_version":1,"status":null,"error":"unknown_code"}, false],
+  [3, {"protocol_version":1,"status":200,"error":null}, false]
+]

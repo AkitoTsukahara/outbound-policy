@@ -229,7 +229,7 @@ fn e01_e04_callback_and_saved_keyed_aliases_agree() {
     });
     let guard = Guard::new(policy(P1), org, Route::DedicatedDirectHttps).unwrap();
     let observe = |key, start| {
-        let mut d = Diagnostics::with_alias_key(
+        let d = Diagnostics::with_alias_key(
             Labels {
                 clients: ["billing".into()].into(),
                 ..Labels::default()
@@ -354,4 +354,49 @@ fn delivery_unknown_does_not_count_as_a_confirmed_send() {
             .incomparable
             .contains(&Incompatible::Duration)
     );
+}
+
+#[test]
+fn saved_drafts_require_a_confirmed_miss_in_one_event() {
+    let mut config: Value = serde_json::from_str(P1).unwrap();
+    config["rules"][1]["path"] = json!("/invoices");
+    let p = policy(&config.to_string());
+    let collector = || Collector::new(&p, window(100), origins()).unwrap();
+    let sent = E1.lines().next().unwrap();
+    let mut miss = first();
+    miss["policy_version"] = json!("billing-01");
+    miss["unix_seconds"] = json!(125);
+    let make = |miss: &Value| {
+        let mut c = collector();
+        c.record_json(sent).unwrap();
+        c.record_json(&miss.to_string()).unwrap();
+        json!(c.finish())
+    };
+    let valid = make(&miss);
+    assert_eq!(valid["drafts"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        json!(collector().read_snapshot(&valid.to_string()).unwrap()),
+        valid
+    );
+    let mut legacy = valid.clone();
+    legacy["schema_version"] = json!(2);
+    legacy["rows"][0]["counts"]
+        .as_object_mut()
+        .unwrap()
+        .remove("sent_no_match");
+    legacy["rows"][0]["methods"]["POST"]
+        .as_object_mut()
+        .unwrap()
+        .remove("sent_no_match");
+    assert!(collector().read_snapshot(&legacy.to_string()).is_err());
+    miss["outcome"] = json!("delivery_unknown");
+    let mut mixed = make(&miss);
+    assert_eq!(mixed["drafts"], json!([]));
+    assert!(collector().read_snapshot(&mixed.to_string()).is_ok());
+    mixed["drafts"] = valid["drafts"].clone();
+    assert!(collector().read_snapshot(&mixed.to_string()).is_err());
+    mixed["drafts"] = json!([]);
+    mixed["rows"][0]["counts"]["delivery_unknown"] = json!(0);
+    mixed["rows"][0]["counts"]["sent"] = json!(2);
+    assert!(collector().read_snapshot(&mixed.to_string()).is_err());
 }

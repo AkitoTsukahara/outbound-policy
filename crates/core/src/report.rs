@@ -65,3 +65,18 @@ pub struct Report<'a, D = &'a Decision> {
     pub action: Action,
     pub outcome: Outcome,
 }
+
+/// A callback failure does not change transport success or justify a retry.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[non_exhaustive]
+pub enum AuditError {
+    AuditFailed,
+}
+impl From<AuditError> for ReasonCode {
+    fn from(value: AuditError) -> Self {
+        match value {
+            AuditError::AuditFailed => Self::AuditFailed,
+        }
+    }
+}

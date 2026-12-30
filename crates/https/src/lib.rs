@@ -169,7 +169,7 @@ impl Client {
     pub async fn send<E>(
         &self,
         request: Request<'_>,
-        diagnostics: &mut Diagnostics,
+        diagnostics: &Diagnostics,
         emit: impl FnOnce(&Report<'_>) -> Result<(), E>,
     ) -> Execution<Response> {
         let deadline = Instant::now() + self.timeout;
