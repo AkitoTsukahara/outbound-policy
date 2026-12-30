@@ -45,7 +45,9 @@ for (const input of inputs) {
 }
 ```
 
-## 2. 未実施 — 実装時の試験方法
+## 2. Rust コアの検証と実接続の試験方法
+
+[URL 入力例](../../fixtures/urls.json) と [評価テスト](../../crates/core/tests/evaluate.rs) で U01〜U05 の URL 処理と P01〜P04 を確認した。再現コマンドは `cargo test -p outbound-policy-core --locked`。文書用 IP の allow は通常ルールへの一致だけを示す。Host 上書き、実アダプターとの比較、接続ガード、実送信の試験は未実施。
 
 以下は [#5](https://github.com/AkitoTsukahara/outbound-policy/issues/5)〜[#9](https://github.com/AkitoTsukahara/outbound-policy/issues/9) と [#12](https://github.com/AkitoTsukahara/outbound-policy/issues/12) で実行する受け入れ条件。リポジトリに実行対象の実装はまだない。試験 ID は共通 fixture と結果の照合に使う。
 
