@@ -51,7 +51,12 @@ def notices(target, packages, destination):
     roots = [arg for package in packages for arg in ("-p", package)]
     lines = output("cargo", "tree", "--locked", "--target", target, "--edges", "normal,build",
                    "--prefix", "none", *roots).splitlines()
-    selected = {(line.split()[0], line.split()[1].removeprefix("v")) for line in lines}
+    selected = set()
+    for line in lines:
+        if line.strip():  # cargo tree separates workspace roots with empty lines
+            name, version, *_ = line.split()
+            selected.add((name, version.removeprefix("v")))
+    require(("outbound-policy-core", VERSION) in selected, "Expected core dependency missing")
     sections = []
     for key in sorted(selected):
         p = by_id[key]
@@ -82,11 +87,19 @@ def verify_ide(path):
                         "Stale IDE fixture")
 
 
+def host_target():
+    return re.search(r"^host: (.+)$", output("rustc", "-vV"), re.M)[1]
+
+
+def native_notices(destination):
+    notices(host_target(), ["outbound-policy-cli", "outbound-policy-webhook"], destination)
+
+
 def bundle():
     subprocess.run(["cargo", "build", "--locked", "--release", "-p", "outbound-policy-cli",
                     "-p", "outbound-policy-webhook"], check=True)
     subprocess.run(["scripts/build-node.sh"], check=True)
-    host = re.search(r"^host: (.+)$", output("rustc", "-vV"), re.M)[1]
+    host = host_target()
     cli = TARGET / "release/outbound-policy"
     require(json.loads(output(cli, "--version", "--json")) == {"version": VERSION, "core": VERSION},
             "CLI or core version mismatch")
@@ -97,7 +110,7 @@ def bundle():
     stage = TARGET / "candidates" / f"{VERSION}-{commit}-{host}"
     stage.mkdir(parents=True, exist_ok=False)
     shutil.copy(plugin, stage)
-    notices(host, ["outbound-policy-cli", "outbound-policy-webhook"], stage / "THIRD_PARTY.txt")
+    native_notices(stage / "THIRD_PARTY.txt")
     with tarfile.open(stage / f"outbound-policy-{VERSION}-{host}.tar.gz", "w:gz") as archive:
         for path in [cli, TARGET / "release/outbound-policy-webhook", Path("LICENSE"),
                      Path("SECURITY.md"), Path("integrations/php/Webhook.php"), stage / "THIRD_PARTY.txt"]:
@@ -116,9 +129,12 @@ if __name__ == "__main__":
     versions()
     if sys.argv[1:] == ["wasm"]:
         notices("wasm32-unknown-unknown", ["outbound-policy-wasm"], NODE / "dist/THIRD_PARTY.txt")
+    elif sys.argv[1:] == ["native"]:
+        TARGET.mkdir(exist_ok=True, parents=True)
+        native_notices(TARGET / "THIRD_PARTY.txt")
     elif sys.argv[1:] == ["bundle"]:
         bundle()
     elif sys.argv[1:] == ["ide"]:
         verify_ide(IDE / f"build/distributions/outbound-policy-idea-{VERSION}.zip")
     elif sys.argv[1:]:
-        raise SystemExit("Usage: release.py [wasm|ide|bundle]")
+        raise SystemExit("Usage: release.py [wasm|native|ide|bundle]")
