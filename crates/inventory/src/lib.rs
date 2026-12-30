@@ -3,6 +3,7 @@
 
 mod comparison;
 mod output;
+mod snapshot;
 pub use comparison::{Comparison, Difference, Incompatible};
 use outbound_policy_core::{
     CompiledPolicy, Decision, Effect, Mode, ReasonCode, Verdict,
@@ -19,7 +20,7 @@ use url::{Host, Url};
 
 /// Trusted observation metadata, independent of the event stream.
 /// Times are Unix seconds in the half-open interval [start, end).
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Window {
     pub environment: String,
@@ -41,20 +42,20 @@ pub enum Error {
     UnapprovedOrigin,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Endpoint {
     PublicOrigin(String),
     LocalAlias(String),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]
 pub struct Key {
     pub client: String,
     pub destination: Endpoint,
 }
 
-#[derive(Default, Serialize)]
+#[derive(Default, Deserialize, Serialize)]
 pub struct Counts {
     pub total: u64,
     pub sent: u64,
@@ -65,7 +66,7 @@ pub struct Counts {
     pub guard_blocks: BTreeMap<ReasonCode, u64>,
 }
 
-#[derive(Serialize)]
+#[derive(Deserialize, Serialize)]
 pub struct Row {
     #[serde(flatten)]
     pub key: Key,
@@ -77,7 +78,7 @@ pub struct Row {
     pub(crate) decisions: BTreeMap<String, BTreeSet<Decision>>,
 }
 
-#[derive(Serialize)]
+#[derive(Deserialize, Serialize)]
 pub struct Draft {
     pub client: String,
     pub origin: String,
@@ -261,26 +262,16 @@ impl<'a> Collector<'a> {
             | (Verdict::Invalid, _, true) => None,
             _ => return Err(Error::InvalidEvent),
         };
-        if !matches!(
-            method,
-            "GET"
-                | "HEAD"
-                | "POST"
-                | "PUT"
-                | "DELETE"
-                | "PATCH"
-                | "OPTIONS"
-                | "TRACE"
-                | "CONNECT"
-                | "UNKNOWN"
-        ) || !decision.rule_ids.iter().all(|id| {
-            policy.rules().iter().any(|r| {
-                r.id == *id
-                    && Some(r.effect) == effect
-                    && (method == "UNKNOWN" || r.methods.iter().any(|m| m == method))
-                    && event.client.is_none_or(|c| r.client == c)
+        if !known_method(method)
+            || !decision.rule_ids.iter().all(|id| {
+                policy.rules().iter().any(|r| {
+                    r.id == *id
+                        && Some(r.effect) == effect
+                        && (method == "UNKNOWN" || r.methods.iter().any(|m| m == method))
+                        && event.client.is_none_or(|c| r.client == c)
+                })
             })
-        }) {
+        {
             return Err(Error::InvalidEvent);
         }
         let sent = event.action == Action::Send;
@@ -439,4 +430,20 @@ impl Inventory {
     pub fn unobserved_allow_ids(&self) -> &BTreeSet<String> {
         &self.unobserved_allow_ids
     }
+}
+
+fn known_method(method: &str) -> bool {
+    matches!(
+        method,
+        "GET"
+            | "HEAD"
+            | "POST"
+            | "PUT"
+            | "DELETE"
+            | "PATCH"
+            | "OPTIONS"
+            | "TRACE"
+            | "CONNECT"
+            | "UNKNOWN"
+    )
 }

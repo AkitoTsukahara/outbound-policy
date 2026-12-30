@@ -86,3 +86,49 @@ fn saved_reports_and_review_only_drafts() {
     assert_eq!(draft["drafts"].as_array().unwrap().len(), 2);
     assert_eq!(draft["drafts"][0]["approved"], false);
 }
+
+#[test]
+fn ide_checks_models_without_disclosing_inputs() {
+    use serde_json::json;
+    let policy = include_str!("../../../examples/billing.json");
+    let request = json!({"op":"inspect","policy":policy,"observations":[{"client":"billing","method":"GET","raw_url":"https://notify.example/secret"}]});
+    let response = run(&["ide"], &request.to_string(), 0);
+    assert_eq!(response["decisions"][0]["reason"], "no_match");
+    let invalid = json!({"op":"inspect","policy":policy.replace("https://notify.example","*"),"observations":[]});
+    assert_eq!(
+        run(&["ide"], &invalid.to_string(), 0)["config_error"]["invalid_rule"]["index"],
+        0
+    );
+
+    let data = run(
+        &[
+            "inventory",
+            "fixtures/inventory/policy-2.json",
+            "fixtures/inventory/scope-2.json",
+            "fixtures/inventory/events-2.jsonl",
+        ],
+        "",
+        0,
+    );
+    let current = json!({"policy":include_str!("../../../fixtures/inventory/policy-2.json"),
+        "scope":include_str!("../../../fixtures/inventory/scope-2.json"), "data":data.to_string()});
+    let previous = json!({"policy":include_str!("../../../fixtures/inventory/policy-1.json"),
+        "scope":include_str!("../../../fixtures/inventory/scope-1.json"),"data":include_str!("../../../fixtures/inventory/events-1.jsonl")});
+    let mut review = json!({"op":"review","current":current,"previous":previous});
+    let response = run(&["ide"], &review.to_string(), 0);
+    let text = response["report"].as_str().unwrap();
+    assert!(text.contains("新規違反") && text.contains("未承認"));
+    let events: Vec<Value> = include_str!("../../../fixtures/inventory/events-2.jsonl")
+        .lines()
+        .map(|s| serde_json::from_str(s).unwrap())
+        .collect();
+    review["current"]["data"] = json!(json!(events).to_string());
+    assert_eq!(run(&["ide"], &review.to_string(), 0), response);
+    review["current"]["data"] = json!(data.to_string().replace("new.example", "secret.example"));
+    run(&["ide"], &review.to_string(), 2);
+    review["current"]["data"] = json!(
+        data.to_string()
+            .replace("\"approved\":false", "\"approved\":true")
+    );
+    run(&["ide"], &review.to_string(), 2);
+}

@@ -19,6 +19,8 @@ dependencies {
         val sdk = providers.gradleProperty("localIdea").orNull
         if (sdk == null) intellijIdea("2026.1") else local(sdk)
         testFramework(TestFrameworkType.Platform)
+        bundledPlugin("com.intellij.java")
+        bundledPlugin("com.intellij.modules.json")
     }
 }
 
@@ -47,4 +49,8 @@ tasks.test {
 }
 tasks.runIde {
     systemProperty("outbound.policy.cli", cliPath.getOrElse(""))
+}
+
+tasks.processTestResources {
+    from("../../fixtures/inventory") { into("inventory") }
 }
