@@ -4,7 +4,6 @@
 
 mod address;
 pub mod diagnostics;
-use diagnostics::Request;
 
 struct Rejected {
     decision: Decision,
@@ -150,31 +149,19 @@ impl Guard {
         resolve: impl FnOnce(&str) -> Answer,
         clock: impl FnOnce() -> Option<u64>,
     ) -> Result<Plan<'_>, ReasonCode> {
-        let request = Request {
-            client,
-            method,
-            raw_url,
-            adapter_url,
-            unix_seconds: 0,
-            call_site: None,
-        };
-        self.assess(&request, resolve, clock)
+        self.assess(client, method, raw_url, adapter_url, resolve, clock)
             .map_err(|failure| failure.reason)
     }
 
     fn assess(
         &self,
-        request: &Request<'_>,
+        client: &str,
+        method: &str,
+        raw_url: &str,
+        adapter_url: &str,
         resolve: impl FnOnce(&str) -> Answer,
         clock: impl FnOnce() -> Option<u64>,
     ) -> Result<Plan<'_>, Rejected> {
-        let Request {
-            client,
-            method,
-            raw_url,
-            adapter_url,
-            ..
-        } = *request;
         let evaluate = |resolution| {
             self.policy.evaluate_with_url(
                 &RequestObservation {
@@ -194,19 +181,17 @@ impl Guard {
                 decision,
             });
         }
-        let (url, ips) = self.resolve(raw_url, resolve).map_err(|reason| Rejected {
-            decision: decision.clone(),
-            reason,
-        })?;
+        let (url, ips) = match self.resolve(raw_url, resolve) {
+            Ok(resolved) => resolved,
+            Err(reason) => return Err(Rejected { decision, reason }),
+        };
         if !ips.is_empty() {
             decision = evaluate(Resolution::Complete(&ips));
         }
-        let (peer, exception) = self
-            .authorize(client, &decision, &url, &ips, clock)
-            .map_err(|reason| Rejected {
-                decision: decision.clone(),
-                reason,
-            })?;
+        let (peer, exception) = match self.authorize(client, &decision, &url, &ips, clock) {
+            Ok(authorized) => authorized,
+            Err(reason) => return Err(Rejected { decision, reason }),
+        };
         Ok(Plan {
             guard: self,
             peer,

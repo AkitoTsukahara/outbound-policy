@@ -49,6 +49,47 @@ fn safe_method(method: &str) -> &str {
     }
 }
 
+struct Status {
+    guard: GuardDecision,
+    action: Action,
+    outcome: Outcome,
+}
+
+impl Status {
+    fn rejected(reason: ReasonCode) -> Self {
+        let guard = match reason {
+            NoMatch | ExplicitDeny | InvalidRequest | InvalidUrl | ParserMismatch => {
+                GuardDecision::NotRun
+            }
+            _ => GuardDecision::Block(reason),
+        };
+        Self {
+            guard,
+            action: Action::Block,
+            outcome: Outcome::NotSent,
+        }
+    }
+
+    fn transported<T>(result: &Result<T, ReasonCode>) -> Self {
+        let outcome = match result {
+            Ok(_) => Outcome::Sent,
+            Err(DeliveryUnknown) => Outcome::DeliveryUnknown,
+            Err(reason) => {
+                return Self {
+                    guard: GuardDecision::Block(*reason),
+                    action: Action::Block,
+                    outcome: Outcome::Failed(*reason),
+                };
+            }
+        };
+        Self {
+            guard: GuardDecision::Pass,
+            action: Action::Send,
+            outcome,
+        }
+    }
+}
+
 fn notify(mode: Mode, verdict: Verdict, guard: GuardDecision) -> Notification {
     if matches!(guard, GuardDecision::Block(_)) {
         Notification::GuardBlocked
@@ -113,42 +154,31 @@ impl Diagnostics {
         emit: impl FnOnce(&Report<'_>) -> Result<(), E>,
     ) -> Execution<T> {
         let policy = guard.policy.policy();
-        let (decision, result, guard_decision, action, outcome, internal) =
-            match guard.assess(&request, resolve, clock) {
-                Err(Rejected { decision, reason }) => {
-                    let check = match reason {
-                        NoMatch | ExplicitDeny | InvalidRequest | InvalidUrl | ParserMismatch => {
-                            GuardDecision::NotRun
-                        }
-                        _ => GuardDecision::Block(reason),
-                    };
-                    (
-                        decision,
-                        Err(reason),
-                        check,
-                        Action::Block,
-                        Outcome::NotSent,
-                        false,
-                    )
-                }
-                Ok(plan) => {
-                    let decision = plan.decision().clone();
-                    let internal = plan.exception_id().is_some();
-                    let result = transport(plan);
-                    let (check, action, outcome) = match &result {
-                        Ok(_) => (GuardDecision::Pass, Action::Send, Outcome::Sent),
-                        Err(DeliveryUnknown) => {
-                            (GuardDecision::Pass, Action::Send, Outcome::DeliveryUnknown)
-                        }
-                        Err(reason) => (
-                            GuardDecision::Block(*reason),
-                            Action::Block,
-                            Outcome::Failed(*reason),
-                        ),
-                    };
-                    (decision, result, check, action, outcome, internal)
-                }
-            };
+        let assessment = guard.assess(
+            request.client,
+            request.method,
+            request.raw_url,
+            request.adapter_url,
+            resolve,
+            clock,
+        );
+        let (decision, result, status, internal) = match assessment {
+            Err(Rejected { decision, reason }) => {
+                (decision, Err(reason), Status::rejected(reason), false)
+            }
+            Ok(plan) => {
+                let decision = plan.decision().clone();
+                let internal = plan.exception_id().is_some();
+                let result = transport(plan);
+                let status = Status::transported(&result);
+                (decision, result, status, internal)
+            }
+        };
+        let Status {
+            guard: guard_decision,
+            action,
+            outcome,
+        } = status;
         let origin = if decision.verdict == Verdict::Invalid {
             None
         } else {

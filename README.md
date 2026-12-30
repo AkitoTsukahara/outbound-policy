@@ -45,6 +45,26 @@ GET  Deny  NoMatch
 
 Rust では通常ルールの評価に加えて、名前解決の結果を渡して接続候補を検査できます。**このライブラリ単体では HTTP 通信を遮断しません。** 上の例の `report_only` は違反を検出するためのモードで、実行時に違反を遮断するには対応アダプターと `enforce` が必要です。実行時アダプター、npm パッケージ、IntelliJ プラグインは未公開です。
 
+## 通信を観測してから制限する
+
+設定の `mode` で、通常ルールに違反したリクエストの扱いを選べます。どのモードでも対応アダプターが処理したリクエストの判定をローカルで受け取れます。
+
+| モード | 通常ルールに違反し、接続ガードを通過できる場合 |
+| --- | --- |
+| `discovery` | 送信し、観測結果を記録する |
+| `report_only` | 送信し、違反を通知する |
+| `enforce` | 送信を止め、違反を通知する |
+
+未承認の内部宛先や不完全な名前解決は全モードで遮断します。[診断サンプル](crates/guard/examples/diagnostics.rs) では、先ほどの請求通知の宛先に架空の内部 IP を指定します。ネットワーク接続は行いません。
+
+```sh
+cargo run --locked -p outbound-policy-guard --example diagnostics
+```
+
+出力の `policy_decision.verdict` は `allow` ですが、`guard_decision.block` は `address_forbidden`、送信結果は `not_sent` になります。
+
+診断は `Diagnostics::execute` に渡したコールバックで受け取れます。既定では宛先をローカルの別名で表示し、パス、クエリ、ヘッダー、本文は含めません。記録に失敗した場合は `Execution::audit` と `Diagnostics::dropped()` で確認できます。
+
 ## 接続先の検査
 
 `outbound-policy-guard` は、HTTPS の接続候補に禁止アドレスが含まれている場合や、名前解決が不完全な場合に、接続計画の作成を拒否します。内部通信には通常の許可ルールと期限付きの組織例外が必要です。
