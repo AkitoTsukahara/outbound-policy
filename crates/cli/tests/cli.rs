@@ -82,6 +82,12 @@ fn saved_reports_and_review_only_drafts() {
         .replace("\"dropped\": 0", "\"dropped\": 1");
     assert_eq!(run(&["audit", p, "-", e], &changed, 4)["incomplete"], true);
     assert!(run(&["diff", p, s, e, q, t, f], "", 0)["difference"].is_object());
+    let overlap = run(&["diff", p, s, e, p, s, e], "", 4);
+    assert!(overlap["difference"].is_object());
+    assert_eq!(
+        overlap["violation_incomparable"],
+        serde_json::json!(["overlapping_windows"])
+    );
     let draft = run(&["draft", q, t, f], "", 0);
     assert_eq!(draft["drafts"].as_array().unwrap().len(), 2);
     assert_eq!(draft["drafts"][0]["approved"], false);

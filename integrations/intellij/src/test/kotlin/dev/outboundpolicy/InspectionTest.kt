@@ -1,5 +1,6 @@
 package dev.outboundpolicy
 
+import com.intellij.lang.annotation.HighlightSeverity
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 
@@ -64,6 +65,31 @@ class InspectionTest : BasePlatformTestCase() {
         assertEquals(2, issues.count { it.description.contains("UNKNOWN") })
     }
 
+    fun testCollectionAccessAndUnresolvedCalls() {
+        // Supply minimal Java declarations even when the light fixture has no JDK.
+        myFixture.addFileToProject("java/util/Map.java",
+            "package java.util; public interface Map { int get(int key); int put(int key, int value); }")
+        myFixture.addFileToProject("java/util/List.java",
+            "package java.util; public interface List { int get(int index); }")
+        myFixture.enableInspections(JavaRequestInspection())
+        val source = """
+            // outbound-policy-client: billing
+            class Demo {
+              void example(java.util.Map map, java.util.List list) {
+                map.put(1, 2);
+                map.get(1);
+                list.get(0);
+                sdk.get(0);
+                sdk.newBuilder();
+              }
+            }
+        """.trimIndent()
+        myFixture.configureByText("Demo.java", source)
+        val issues = myFixture.doHighlighting().filter { it.description?.startsWith("Outbound Policy") == true }
+        assertEquals(setOf(source.lastIndexOf("get"), source.indexOf("newBuilder")), issues.map { it.startOffset }.toSet())
+        assertTrue(issues.all { it.description.contains("UNKNOWN") && it.severity == HighlightSeverity.WEAK_WARNING })
+    }
+
     fun testReview() {
         assertTrue(ActionManager.getInstance().getAction("OutboundPolicy.Review") is ReviewAction)
         fun period(i: Int) = Period(resource("/inventory/policy-$i.json"), resource("/inventory/scope-$i.json"),
@@ -73,7 +99,16 @@ class InspectionTest : BasePlatformTestCase() {
         val result = checkNotNull(Bridge.review(current, old))
         assertTrue(result.contains("新規違反  policy  billing  https://notify.example  POST"))
         assertTrue(result.contains("未承認・パス要確認"))
-        assertTrue(Bridge.review(current, current)?.contains("比較不能") == true)
+        val overlap = checkNotNull(Bridge.review(current, current))
+        assertTrue(overlap.contains("比較不能") && overlap.contains("OverlappingWindows"))
+        fun sample(period: Period) = Period(period.policy,
+            period.scope.replace("sampling_percent\": 100", "sampling_percent\": 50"), period.data)
+        val sampled = checkNotNull(Bridge.review(sample(current), sample(old)))
+        assertTrue(sampled.contains("PartialSample"))
+        for (text in listOf(overlap, sampled)) {
+            assertTrue(text.contains("違反（比較なし）"))
+            assertFalse(text.contains("新規違反") || text.contains("継続違反"))
+        }
         assertNull(Bridge.review(Period(current.policy, current.scope, "secret"), old))
         val next = Period(current.policy, scope = current.scope.replace("300", "400").replace("200", "300"),
             data = current.data.replace("290", "390").replace("270", "370").replace("210", "310"))

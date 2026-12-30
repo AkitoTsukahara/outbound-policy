@@ -111,8 +111,19 @@ impl Display for Comparison<'_> {
             writeln!(f, "ポリシー版変更")?;
         }
         let Some(diff) = &self.difference else {
-            return writeln!(f, "比較不能 {:?}", self.incomparable);
+            return writeln!(
+                f,
+                "差分・違反ともに比較不能 {:?}",
+                self.violation_incomparable
+            );
         };
+        if !self.can_classify_violations() {
+            writeln!(
+                f,
+                "違反の新規・継続は比較不能 {:?}",
+                self.violation_incomparable
+            )?;
+        }
         writeln!(f, "送信を確認できた宛先")?;
         for (label, keys) in [
             ("新規", &diff.new),

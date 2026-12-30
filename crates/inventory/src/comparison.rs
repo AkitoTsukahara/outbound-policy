@@ -12,6 +12,9 @@ pub enum Incompatible {
     AliasScope,
     Disclosure,
     MissingEvents,
+    PartialSample,
+    OverlappingWindows,
+    ReversedWindows,
 }
 
 #[derive(Serialize)]
@@ -47,8 +50,17 @@ pub struct Comparison<'a> {
     pub modes: [Mode; 2],
     pub versions: [&'a str; 2],
     pub policy_version_changed: bool,
+    /// Reasons that prevent even an exploratory difference.
     pub incomparable: Vec<Incompatible>,
+    /// All reasons that prevent new/continuing violation classification.
+    pub violation_incomparable: Vec<Incompatible>,
     pub difference: Option<Difference>,
+}
+
+impl Comparison<'_> {
+    pub fn can_classify_violations(&self) -> bool {
+        self.violation_incomparable.is_empty()
+    }
 }
 
 impl Inventory {
@@ -100,7 +112,18 @@ impl Inventory {
                 reasons.push(reason);
             }
         }
+        let mut violation_incomparable = reasons.clone();
+        if before.sampling_percent < 100 || after.sampling_percent < 100 {
+            violation_incomparable.push(Incompatible::PartialSample);
+        }
+        // Half-open windows may touch, but must be ordered and disjoint.
+        if after.end <= before.start {
+            violation_incomparable.push(Incompatible::ReversedWindows);
+        } else if before.end > after.start {
+            violation_incomparable.push(Incompatible::OverlappingWindows);
+        }
         Comparison {
+            violation_incomparable,
             before,
             after,
             modes: [self.mode, next.mode],

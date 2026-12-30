@@ -221,17 +221,15 @@ fn run(args: &[&str], json: bool, out: &mut impl Write) -> Result<u8, Error> {
             Ok(code)
         }
         ["diff", a, b, c, d, e, f] => {
-            let (old, old_audit) = load(a, b, c)?;
-            let (new, new_audit) = load(d, e, f)?;
+            let (old, _) = load(a, b, c)?;
+            let (new, _) = load(d, e, f)?;
             let comparison = old.compare(&new);
             render(out, &comparison, || comparison.to_string(), json)?;
-            Ok(
-                if comparison.difference.is_none() || old_audit.incomplete || new_audit.incomplete {
-                    4
-                } else {
-                    0
-                },
-            )
+            Ok(if comparison.can_classify_violations() {
+                0
+            } else {
+                4
+            })
         }
         _ => Err(Error::Input("usage_error")),
     }

@@ -400,3 +400,34 @@ fn saved_drafts_require_a_confirmed_miss_in_one_event() {
     mixed["rows"][0]["counts"]["sent"] = json!(2);
     assert!(collector().read_snapshot(&mixed.to_string()).is_err());
 }
+
+#[test]
+fn exploratory_differences_and_violation_classification_have_distinct_requirements() {
+    let a = load(P1, E1, window(100));
+    let b = load(P2, E2, window(200));
+    assert!(a.compare(&b).can_classify_violations());
+    let overlap = load(P1, E1, window(110));
+    let sample = |start| Window {
+        sampling_percent: 50,
+        ..window(start)
+    };
+    let first = load(P1, E1, sample(100));
+    let second = load(P2, E2, sample(200));
+    for (comparison, reason) in [
+        (a.compare(&overlap), Incompatible::OverlappingWindows),
+        (b.compare(&a), Incompatible::ReversedWindows),
+        (first.compare(&second), Incompatible::PartialSample),
+    ] {
+        assert!(comparison.difference.is_some());
+        assert!(comparison.incomparable.is_empty());
+        assert!(!comparison.can_classify_violations());
+        assert_eq!(comparison.violation_incomparable, vec![reason]);
+        assert!(comparison.to_string().contains("比較不能"));
+    }
+    let mixed = a.compare(&second);
+    assert!(mixed.difference.is_none());
+    assert_eq!(
+        mixed.violation_incomparable,
+        vec![Incompatible::Sampling, Incompatible::PartialSample]
+    );
+}
