@@ -9,7 +9,8 @@ Rust の純粋な判定コアを一つに保つ。同じ設定と観測値なら
 | [outbound-policy-core](crates/core/src/lib.rs) | JSON 設定の検証、URL の正規化、ルール照合と理由コードの生成 |
 | [接続ガード](docs/development/connection-guard.md) | 全候補の分類、内部例外、接続先の選択、peer と送信直前の設定・期限の照合 |
 | 実行時アダプター | 生 URL の取得、DNS、全候補の検査、接続先固定、TLS、送信制御、結果の記録。条件は [D1〜D5](THREAT_MODEL.md#6-設計判断と再検討条件) に従う |
-| 集計・CLI | ローカルの記録を読み、期間差分と未承認の候補を作る。保存と終了コードを担当 |
+| [outbound-policy-inventory](crates/inventory/src/lib.rs) | ローカルの記録を集計し、期間差分と未承認の候補を作る。診断コールバックと保存済み JSONL を同じ処理に渡す |
+| CLI | ファイルの入出力と終了コードを担当 |
 | npm | Wasm と JavaScript の API でコアを呼ぶ。Rust と共通の入力例で JSON の結果を照合。実通信への介入は別のランタイム連携で検証 |
 | IntelliJ Platform | Kotlin/JVM で設定編集、静的解析、診断閲覧を提供。JNI、Wasm、別プロセスの比較は #11。動的 URL や読み込み失敗は UNKNOWN として扱う |
 
@@ -28,6 +29,12 @@ Rust の純粋な判定コアを一つに保つ。同じ設定と観測値なら
 - transport が HTTP 応答を受け取った場合はステータスコードにかかわらず送信済みとする。送達が不明なときは必ず `DeliveryUnknown` を返す。ほかのエラーは HTTP 送信前の失敗として扱う。
 - 診断を有効にした要求ごとに同期コールバックを一度呼ぶ。ローカル保存の障害はコールバックの Err で伝える。下位エラーの内容は破棄し、通信結果を変更せずに audit_failed を返す。panic は回復対象に含めない。
 - 開発版の報告形式に notification、internal_exception、任意の call_site を追加し、未登録の client を null にした。既存の公開済みスキーマはない。
+
+## 棚卸しと別名の管理
+
+- [集計](docs/inventory.md) はファイルを変更しない。アプリが JSONL を保存し、時刻・収集条件・欠損件数を期間ごとに管理する。診断は判定の記録であり、完全な入力や再認可の根拠として扱わない。
+- 既定の連番別名に加え、明示指定された鍵で正規化 Origin を BLAKE3 の keyed_hash に渡し、先頭 128 ビットを別名に使える。比較用の識別子は同じ鍵と固定の用途文字列から別に算出する。別名から元のホストを復元する機能は持たない。対応表の保存は不要。鍵が異なる期間の別名を関連付けない。
+- ガードに blake3 1.8.9（CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception）を追加した。実装の転用はない。依存版は Cargo.lock に固定する。
 
 ## ライセンスと公開
 

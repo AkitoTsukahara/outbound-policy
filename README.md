@@ -65,6 +65,21 @@ cargo run --locked -p outbound-policy-guard --example diagnostics
 
 診断は `Diagnostics::execute` に渡したコールバックで受け取れます。既定では宛先をローカルの別名で表示し、パス、クエリ、ヘッダー、本文は含めません。記録に失敗した場合は `Execution::audit` と `Diagnostics::dropped()` で確認できます。
 
+## 送信先を棚卸しする
+
+`outbound-policy-inventory` は、診断イベントをクライアントと送信先ごとにまとめます。初回・最終観測時刻、メソッド、送信・遮断・送達不明の件数を確認できます。[2 期間のサンプル](crates/inventory/examples/inventory.rs) をテキストと JSON で表示できます。
+
+```sh
+cargo run --locked --example inventory
+cargo run --locked --example inventory -- --json
+```
+
+サンプルでは `new.example` が新規、`old.example` が今回未観測です。`notify.example` への POST は両期間にあり、判定が許可からルール不一致に変わっています。未観測だけを理由に既存ルールを削除しないでください。
+
+Discovery で実際に送信された公開先のうち、ルールに一致しなかった通信をレビュー用の下書きにまとめます。**下書きはそのまま設定に読み込めません。** 用途とパスの範囲を確認してから、必要なルールを作成してください。
+
+保存済みの診断を扱うには、[集計と期間比較の手順](docs/inventory.md) を参照してください。
+
 ## 接続先の検査
 
 `outbound-policy-guard` は、HTTPS の接続候補に禁止アドレスが含まれている場合や、名前解決が不完全な場合に、接続計画の作成を拒否します。内部通信には通常の許可ルールと期限付きの組織例外が必要です。
