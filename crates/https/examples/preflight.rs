@@ -23,10 +23,10 @@ async fn main() -> Result<(), ReasonCode> {
         additional_roots_der: vec![],
     };
     let client = Client::new("billing", policy, organization, config)?;
-    let mut diagnostics = Diagnostics::default();
+    let diagnostics = Diagnostics::default();
     let request = Request::new(Method::Get, "https://notify.example/v1/invoices");
     let execution = client
-        .send(request, &mut diagnostics, |report| {
+        .send(request, &diagnostics, |report| {
             serde_json::to_writer_pretty(std::io::stdout().lock(), report)
         })
         .await;

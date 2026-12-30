@@ -16,7 +16,7 @@ Rust の純粋な判定コアを一つに保つ。同じ設定と観測値なら
 
 ## JSON と API の境界
 
-[設定例](examples/billing.json) と [契約テスト](crates/core/tests/contracts.rs) を参照。設定の schema_version は 1、診断イベントと集計結果は 2。v1 の読込条件は[移行手順](docs/inventory.md#旧形式の記録)を参照。policy_version は管理者が付ける適用版で、パッケージ版と独立している。
+[設定例](examples/billing.json) と [契約テスト](crates/core/tests/contracts.rs) を参照。設定の schema_version は 1、診断イベントは 2、集計結果は 3。v1 の読込条件は[移行手順](docs/inventory.md#旧形式の記録)を参照。policy_version は管理者が付ける適用版で、パッケージ版と独立している。
 
 1. `Policy::parse_schema(&str) -> Result<Policy, ConfigError>` は必須項目、未知の項目、版、ID 重複などを検査する。ID と適用版は ASCII 英数字と `._-` の 1〜64 文字。ルール ID は並び順に依存させず、別用途に再利用しない。任意の path と ips（IP または CIDR の文字列配列）は省略可能。null と空の ips は拒否する。
 2. `Policy::compile(self)` は構造検証後に Origin・メソッド・パス・IP の意味検証を行い、成功した CompiledPolicy にだけ `evaluate(&RequestObservation) -> Decision` を提供する。未解決と取得失敗を区別し、候補ゼロを許可にしない。判定理由は snake_case、同じ効果の ID は昇順。通常の allow だけでは送信できない。
@@ -43,3 +43,9 @@ Rust の純粋な判定コアを一つに保つ。同じ設定と観測値なら
 初回公開までは API の破壊的変更を許容し、仕様・設定例・共通テストを同時に更新する。既存データの意味を変える変更はスキーマ版を上げて移行方法を記録する。理由コードの意味を別用途に転用しない。
 
 [リリース手順](docs/development/release.md) に従い、全 crate、npm、IDE の版をそろえる。CLI は Rust コアをリンクし、npm は同じ版のコアを含む Wasm を同梱して読み込み時に版を照合する。IDE は同一版の CLI を別途配置する。初回公開は候補検証後にチャネルごとに判断し、当面は npm の private と Rust の publish = false を維持する。
+
+## エラーの境界
+
+`Decision.reason` は通常判定用の 8 種類に限定して JSON を読み込む。定義外の文字列や通信・記録専用の理由は拒否する。Rust の `Decision.reason` と `Execution.result` は引き続き `ReasonCode` を共有するため、手動で構築する場合はこの制約を守る。拡張可能な `ReasonCode` では未知の値を許可扱いしない。
+
+`Execution.audit` の失敗型は `report::AuditError` に限定する。既存の JSON 表記 `audit_failed` を維持する。通信結果は記録失敗で上書きしない。コールバックは並行して呼ばれ得るため、保存先の同期は利用側が行う。

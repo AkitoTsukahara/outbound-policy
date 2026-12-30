@@ -269,7 +269,7 @@ impl Fixture {
         request.authorization = Some((&self.origin, HeaderValue::from_static("Bearer marker")));
         let mut report = serde_json::Value::Null;
         let execution = client
-            .send(request, &mut Diagnostics::default(), |event| {
+            .send(request, &Diagnostics::default(), |event| {
                 report = serde_json::to_value(event)?;
                 Ok::<_, serde_json::Error>(())
             })
@@ -375,7 +375,7 @@ async fn public_adapter() {
     let next = c
         .send(
             Request::new(Method::Get, "https://denied.example/"),
-            &mut Diagnostics::default(),
+            &Diagnostics::default(),
             |_| Ok::<_, ()>(()),
         )
         .await;

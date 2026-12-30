@@ -106,3 +106,11 @@ fn stable_report_distinguishes_skipped_guard_from_pass() {
         })
     );
 }
+
+#[test]
+fn rejects_non_policy_and_unknown_decision_reasons() {
+    for reason in ["audit_failed", "connection_failed", "future_code"] {
+        let input = serde_json::json!({"verdict":"invalid","reason":reason,"rule_ids":[]});
+        assert!(serde_json::from_value::<outbound_policy_core::Decision>(input).is_err());
+    }
+}

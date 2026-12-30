@@ -83,7 +83,7 @@ use outbound_policy_https::{Bytes, HeaderValue, Method, Request};
 let mut request = Request::new(Method::Post, "https://notify.example/v1/invoices");
 request.content_type = Some(HeaderValue::from_static("application/json"));
 request.body = Bytes::from_static(br#"{"invoice":42}"#);
-let execution = client.send(request, &mut diagnostics, |event| {
+let execution = client.send(request, &diagnostics, |event| {
     serde_json::to_writer(std::io::stdout().lock(), event)
 }).await;
 ```
@@ -108,7 +108,7 @@ cargo run --locked -p outbound-policy-guard --example diagnostics
 
 出力の `policy_decision.verdict` は `allow` ですが、`guard_decision.block` は `address_forbidden`、送信結果は `not_sent` になります。
 
-診断は `Diagnostics::execute` に渡したコールバックで受け取れます。既定では宛先をローカルの別名で表示し、パス、クエリ、ヘッダー、本文は含めません。記録に失敗した場合は `Execution::audit` と `Diagnostics::dropped()` で確認できます。
+複数の送信で同じ `&Diagnostics` を共有できます。診断は `Diagnostics::execute` に渡したコールバックで受け取れます。既定では宛先をローカルの別名で表示し、パス、クエリ、ヘッダー、本文は含めません。記録に失敗した場合は `Execution::audit` と `Diagnostics::dropped()` で確認できます。
 
 ## 送信先を棚卸しする
 

@@ -132,6 +132,7 @@ impl CompiledPolicy {
         let mut allow = BTreeSet::new();
         let mut deny = BTreeSet::new();
         let mut pending = false;
+        let mut possible_allow = false;
         for (rule, matcher) in self.policy.rules().iter().zip(&self.matchers) {
             if rule.client != request.client
                 || matcher.origin != target.origin
@@ -143,6 +144,7 @@ impl CompiledPolicy {
             if !matcher.networks.is_empty() {
                 let Some(addresses) = ips else {
                     pending = true;
+                    possible_allow |= rule.effect == Effect::Allow;
                     continue;
                 };
                 let covered = |ip: &IpAddr| {
@@ -170,7 +172,7 @@ impl CompiledPolicy {
                 reason: ExplicitDeny,
                 rule_ids: deny,
             }
-        } else if pending {
+        } else if pending && (possible_allow || !allow.is_empty()) {
             Decision::empty(Pending, NeedsResolution)
         } else if !allow.is_empty() {
             Decision {

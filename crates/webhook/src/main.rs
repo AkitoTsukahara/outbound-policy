@@ -73,7 +73,7 @@ async fn send() -> Result<Value, ReasonCode> {
         clients: [profile.client].into(),
         ..Labels::default()
     };
-    let mut diagnostics = match profile.alias_key_file {
+    let diagnostics = match profile.alias_key_file {
         Some(path) => {
             if !path.is_absolute() || !path.is_file() {
                 return Err(ConfigInvalid);
@@ -103,7 +103,7 @@ async fn send() -> Result<Value, ReasonCode> {
     let scope = diagnostics.alias_scope().map(str::to_owned);
     let mut event = Value::Null;
     let execution = client
-        .send(req, &mut diagnostics, |report| {
+        .send(req, &diagnostics, |report| {
             // A process-local sequence number cannot identify a one-shot sender.
             if scope.is_none() {
                 let mut masked = report.clone();
@@ -124,9 +124,10 @@ async fn send() -> Result<Value, ReasonCode> {
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> ExitCode {
-    let reply = send()
+    let mut reply = send()
         .await
         .unwrap_or_else(|reason| json!({"status":null,"error":reason}));
+    reply["protocol_version"] = json!(1);
     if serde_json::to_writer(io::stdout().lock(), &reply).is_err() {
         return ExitCode::from(3);
     }
