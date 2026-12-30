@@ -364,6 +364,7 @@ dependencies = [
  "outbound-policy-core",
  "rcgen",
  "rustls",
+ "serde_json",
  "url",
 ]
 

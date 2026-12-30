@@ -129,7 +129,7 @@ pub struct RequestObservation<'a> {
     pub resolution: Resolution<'a>,
 }
 
-#[derive(Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ReasonCode {
     ExplicitAllow,
@@ -152,7 +152,7 @@ pub enum ReasonCode {
     ConfigInvalid,
 }
 
-#[derive(Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Verdict {
     Allow,
@@ -162,7 +162,7 @@ pub enum Verdict {
 }
 
 /// Ordinary policy result only. This is never permission to send HTTP data.
-#[derive(Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Decision {
     pub verdict: Verdict,
     pub reason: ReasonCode,

@@ -2,7 +2,15 @@
 mod common;
 use common::*;
 use outbound_policy_core::ReasonCode::{self, *};
-use outbound_policy_guard::*;
+use outbound_policy_core::{
+    Policy,
+    report::{Action, Notification, Outcome},
+};
+use outbound_policy_guard::{
+    diagnostics::{Diagnostics, Request},
+    *,
+};
+
 use rustls::{
     ClientConfig, ClientConnection, RootCertStore, ServerConfig, ServerConnection, StreamOwned,
 };
@@ -26,6 +34,9 @@ fn bounded(socket: &TcpStream) {
 
 struct Fixture {
     guard: Guard,
+    diagnostics: Diagnostics,
+    client: &'static str,
+    events: Vec<serde_json::Value>,
     origin: String,
     server: Arc<ServerConfig>,
     trusted: Arc<ClientConfig>,
@@ -65,6 +76,9 @@ impl Fixture {
             .with_no_client_auth();
         Self {
             guard,
+            diagnostics: Diagnostics::default(),
+            client: "app",
+            events: vec![],
             origin,
             server: server.into(),
             trusted: trusted.into(),
@@ -81,21 +95,53 @@ impl Fixture {
         now: u64,
         wrong_peer: bool,
     ) -> Result<u16, ReasonCode> {
-        let plan = self.guard.plan(
-            "app",
-            "GET",
-            url,
-            url,
+        let guard = &self.guard;
+        let execution = self.diagnostics.execute(
+            guard,
+            Request {
+                client: self.client,
+                method: "GET",
+                raw_url: url,
+                adapter_url: url,
+                call_site: None,
+                unix_seconds: now as i64,
+            },
             |name| {
                 self.queries.push(name.to_owned());
                 answer
             },
             || Some(now),
-        )?;
+            |plan| {
+                Self::transmit(
+                    guard,
+                    plan,
+                    &mut self.attempts,
+                    self.trusted.clone(),
+                    now,
+                    wrong_peer,
+                )
+            },
+            |event| {
+                self.events.push(serde_json::to_value(event)?);
+                Ok::<_, serde_json::Error>(())
+            },
+        );
+        assert_eq!(execution.audit, Ok(()));
+        execution.result
+    }
+
+    fn transmit(
+        guard: &Guard,
+        plan: Plan<'_>,
+        attempts: &mut Vec<SocketAddr>,
+        trusted: Arc<ClientConfig>,
+        now: u64,
+        wrong_peer: bool,
+    ) -> Result<u16, ReasonCode> {
         let peer = plan.peer();
         let host = plan.url().host_str().unwrap().to_owned();
         let port = peer.port();
-        self.attempts.push(peer);
+        attempts.push(peer);
         let socket = TcpStream::connect_timeout(&peer, TIMEOUT).map_err(|_| ConnectionFailed)?;
         bounded(&socket);
         let mut actual = socket.peer_addr().unwrap();
@@ -103,12 +149,11 @@ impl Fixture {
             actual.set_port(0);
         }
         let connection = plan.connected(actual)?;
-        let mut tls =
-            ClientConnection::new(self.trusted.clone(), host.clone().try_into().unwrap()).unwrap();
+        let mut tls = ClientConnection::new(trusted, host.clone().try_into().unwrap()).unwrap();
         let mut socket = socket;
         tls.complete_io(&mut socket).map_err(|_| TlsFailed)?;
         let mut stream = StreamOwned::new(tls, socket);
-        connection.before_send(&self.guard, Some(now))?;
+        connection.before_send(guard, Some(now))?;
         write!(
             stream,
             "GET / HTTP/1.1\r\nHost: {host}:{port}\r\nConnection: close\r\n\r\n"
@@ -134,6 +179,7 @@ impl Fixture {
         expected: Result<u16, ReasonCode>,
     ) {
         let before = self.attempts.len();
+        let events = self.events.len();
         let queries = self.queries.len();
         let address = listener.local_addr().unwrap();
         let server = self.server.clone();
@@ -174,6 +220,15 @@ impl Fixture {
             assert_eq!(result, expected);
             handler.join().unwrap()
         });
+        assert_eq!(self.events.len(), events + 1);
+        let event = &self.events[events];
+        assert_eq!(event["action"] == "send", !bytes.is_empty());
+        match expected {
+            Err(PeerMismatch | TlsFailed) => assert_eq!(event["notification"], "guard_blocked"),
+            Err(DeliveryUnknown) => assert_eq!(event["outcome"], "delivery_unknown"),
+            Ok(_) => assert_eq!(event["outcome"], "sent"),
+            _ => unreachable!(),
+        }
         assert_eq!(&self.queries[queries..], ["api.example."]);
         assert_eq!(&self.attempts[before..], [address]);
         assert_eq!(
@@ -272,4 +327,113 @@ fn g01_to_g14_one_shot_https() {
         no_accept(listener);
     }
     println!("denied connect=0 accept=0 http=0");
+}
+
+#[test]
+#[ignore = "requires scripts/test-isolated.sh"]
+fn m01_to_m05_real_http_counts() {
+    use Notification::*;
+    assert_eq!(std::env::var("ISOLATED_GUARD_TEST").as_deref(), Ok("1"));
+    let public = TcpListener::bind((PUBLIC, 0)).unwrap();
+    let port = public.local_addr().unwrap().port();
+    let internal = TcpListener::bind((INTERNAL, port)).unwrap();
+    for mode in ["discovery", "report_only", "enforce"] {
+        let mut f = Fixture::new(port, "api.example");
+        let origin = f.origin.clone();
+        let config = serde_json::json!({
+            "schema_version":1,"policy_version":"billing-07","mode":mode,
+            "rules":[
+                {"id":"permit","client":"billing","effect":"allow","origin":origin,"methods":["GET"]},
+                {"id":"reject","client":"disabled","effect":"deny","origin":origin,"methods":["GET"]}
+            ]
+        });
+        let policy = Policy::parse_schema(&config.to_string())
+            .unwrap()
+            .compile()
+            .unwrap();
+        f.guard = Guard::new(policy, org(&origin), Route::DedicatedDirectHttps).unwrap();
+        let violation = if mode == "discovery" {
+            None
+        } else {
+            PolicyViolation
+        };
+        for (id, client, reason, notification, block) in [
+            ("M01", "billing", ExplicitAllow, None, Option::None),
+            (
+                "M02",
+                "new",
+                NoMatch,
+                violation,
+                (mode == "enforce").then_some(NoMatch),
+            ),
+            (
+                "M03",
+                "disabled",
+                ExplicitDeny,
+                violation,
+                (mode == "enforce").then_some(ExplicitDeny),
+            ),
+            (
+                "M04",
+                "billing",
+                ExplicitAllow,
+                GuardBlocked,
+                Some(AddressForbidden),
+            ),
+            (
+                "M05",
+                "billing",
+                ExplicitAllow,
+                GuardBlocked,
+                Some(DnsIncomplete),
+            ),
+        ] {
+            f.client = client;
+            let queries = f.queries.len();
+            let attempts = f.attempts.len();
+            let reports = f.events.len();
+            if let Some(error) = block {
+                let answer = match error {
+                    AddressForbidden => answers(&[INTERNAL]),
+                    DnsIncomplete => Answer::Incomplete,
+                    _ => answers(&[PUBLIC]),
+                };
+                assert_eq!(f.get(&origin, answer, 9, false), Err(error));
+                assert_eq!(f.attempts.len(), attempts);
+                if notification == PolicyViolation {
+                    assert_eq!(f.queries.len(), queries);
+                }
+            } else {
+                f.roundtrip(
+                    &public,
+                    "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n".into(),
+                    Ok(200),
+                );
+            }
+            assert_eq!(f.events.len(), reports + 1);
+            let event = &f.events[reports];
+            assert_eq!(event["mode"], mode);
+            assert_eq!(
+                event["policy_decision"]["reason"],
+                serde_json::json!(reason)
+            );
+            assert_eq!(event["notification"], serde_json::json!(notification));
+            let (action, outcome) = if block.is_some() {
+                (Action::Block, Outcome::NotSent)
+            } else {
+                (Action::Send, Outcome::Sent)
+            };
+            assert_eq!(event["action"], serde_json::json!(action));
+            assert_eq!(event["outcome"], serde_json::json!(outcome));
+            if block.is_some() && notification == PolicyViolation {
+                assert_eq!(event["guard_decision"], "not_run");
+            }
+            println!(
+                "{mode} {id} HTTP={} notification={notification:?}",
+                f.attempts.len() - attempts
+            );
+        }
+    }
+    no_accept(&public);
+    no_accept(&internal);
 }
