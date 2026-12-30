@@ -11,6 +11,8 @@ struct Snapshot {
     recorded: u64,
     rejected: u64,
     unattributed: u64,
+    #[serde(default)]
+    connection_failures: u64,
     incomplete: bool,
     rows: Vec<Row>,
     drafts: Vec<Draft>,
@@ -23,9 +25,11 @@ fn consistent(c: &Counts) -> bool {
         && c.internal_exception <= c.total
         && c.sent
             .checked_add(c.blocked)
+            .and_then(|n| n.checked_add(c.connection_failures))
             .and_then(|n| n.checked_add(c.delivery_unknown))
             == Some(c.total)
         && sum(&c.policy) == Some(c.total)
+        && !c.guard_blocks.contains_key(&ReasonCode::ConnectionFailed)
         && sum(&c.guard_blocks).is_some_and(|n| n <= c.blocked)
 }
 
@@ -36,7 +40,7 @@ impl Collector<'_> {
         let saved: Snapshot = serde_json::from_str(text).map_err(|_| Error::InvalidEvent)?;
         if self.recorded != 0
             || self.rejected != 0
-            || saved.schema_version != 1
+            || !matches!(saved.schema_version, 1 | 2)
             || saved.window != self.window
             || saved.mode != self.policy.policy().mode()
             || saved.policy_version != self.policy.policy().version()
@@ -45,6 +49,7 @@ impl Collector<'_> {
             return Err(Error::PolicyMismatch);
         }
         let mut total = saved.unattributed;
+        let mut failures = 0u64;
         for row in saved.rows {
             match &row.key.destination {
                 Endpoint::PublicOrigin(s) if self.approved_origins.contains(s) => (),
@@ -57,6 +62,11 @@ impl Collector<'_> {
                 || row.first_seen > row.last_seen
                 || row.methods.is_empty()
                 || !consistent(&row.counts)
+                || row
+                    .methods
+                    .values()
+                    .try_fold(0u64, |n, c| n.checked_add(c.connection_failures))
+                    != Some(row.counts.connection_failures)
                 || !row.methods.values().all(consistent)
                 || !row.methods.keys().all(|m| known_method(m))
                 || !row.decisions.keys().eq(row.methods.keys())
@@ -73,6 +83,9 @@ impl Collector<'_> {
             {
                 return Err(Error::InvalidEvent);
             }
+            failures = failures
+                .checked_add(row.counts.connection_failures)
+                .ok_or(Error::InvalidEvent)?;
             total = total
                 .checked_add(row.counts.total)
                 .ok_or(Error::InvalidEvent)?;
@@ -80,7 +93,10 @@ impl Collector<'_> {
                 return Err(Error::InvalidEvent);
             }
         }
-        if total != saved.recorded {
+        if total != saved.recorded
+            || !(failures..=failures.saturating_add(saved.unattributed))
+                .contains(&saved.connection_failures)
+        {
             return Err(Error::InvalidEvent);
         }
         for draft in saved.drafts {
@@ -105,6 +121,7 @@ impl Collector<'_> {
             self.candidates
                 .insert((draft.client, draft.origin), draft.methods);
         }
+        self.connection_failures = saved.connection_failures;
         self.recorded = saved.recorded;
         self.rejected = saved.rejected;
         self.unattributed = saved.unattributed;

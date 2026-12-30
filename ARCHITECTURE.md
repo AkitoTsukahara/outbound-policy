@@ -14,9 +14,9 @@ Rust の純粋な判定コアを一つに保つ。同じ設定と観測値なら
 | npm | Wasm と JavaScript の API でコアを呼ぶ。Rust と共通の入力例で JSON の結果を照合。[Node.js・PHP の専用アダプター](docs/development/bindings.md) は別プロセスで Rust の HTTPS クライアントを使用 |
 | IntelliJ Platform | [Kotlin/JVM から別プロセスの CLI を起動](docs/development/intellij.md)。同梱サンプルで通常判定を照合し、実行・照合失敗は UNKNOWN。Kotlin の JSON・Java PSI アダプターが位置を保持し、通常判定と集計は Rust に委譲。レポート閲覧は明示操作のみ |
 
-## JSON v1 と API の境界
+## JSON と API の境界
 
-[設定例](examples/billing.json) と [契約テスト](crates/core/tests/contracts.rs) を参照。設定と報告の schema_version は各 1 から始める。policy_version は管理者が付ける適用版で、パッケージ版と独立している。
+[設定例](examples/billing.json) と [契約テスト](crates/core/tests/contracts.rs) を参照。設定の schema_version は 1、診断イベントと集計結果は 2。v1 の読込条件は[移行手順](docs/inventory.md#旧形式の記録)を参照。policy_version は管理者が付ける適用版で、パッケージ版と独立している。
 
 1. `Policy::parse_schema(&str) -> Result<Policy, ConfigError>` は必須項目、未知の項目、版、ID 重複などを検査する。ID と適用版は ASCII 英数字と `._-` の 1〜64 文字。ルール ID は並び順に依存させず、別用途に再利用しない。任意の path と ips（IP または CIDR の文字列配列）は省略可能。null と空の ips は拒否する。
 2. `Policy::compile(self)` は構造検証後に Origin・メソッド・パス・IP の意味検証を行い、成功した CompiledPolicy にだけ `evaluate(&RequestObservation) -> Decision` を提供する。未解決と取得失敗を区別し、候補ゼロを許可にしない。判定理由は snake_case、同じ効果の ID は昇順。通常の allow だけでは送信できない。

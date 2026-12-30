@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "snake_case")]
 pub enum GuardDecision {
     NotRun,
+    Incomplete,
     Pass,
     Block(ReasonCode),
 }
@@ -14,6 +15,7 @@ pub enum GuardDecision {
 #[serde(rename_all = "snake_case")]
 pub enum Action {
     Block,
+    NotSent,
     Send,
 }
 
@@ -40,9 +42,10 @@ pub enum Notification {
     None,
     PolicyViolation,
     GuardBlocked,
+    ConnectionFailed,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Report<'a, D = &'a Decision> {
     pub schema_version: u32,

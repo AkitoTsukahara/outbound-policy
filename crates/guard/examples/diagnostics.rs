@@ -5,7 +5,7 @@ use outbound_policy_guard::{
     diagnostics::{Diagnostics, Labels, Request},
 };
 fn main() {
-    let policy = Policy::parse_schema(include_str!("../../../examples/billing.json"))
+    let policy = Policy::parse_schema(include_str!("../../../examples/billing-enforce.json"))
         .unwrap()
         .compile()
         .unwrap();

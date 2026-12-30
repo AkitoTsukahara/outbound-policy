@@ -116,3 +116,8 @@
 | [#12](https://github.com/AkitoTsukahara/outbound-policy/issues/12) | [共通回帰試験と性能測定](docs/research/release-candidate.md)、[配布手順](docs/development/release.md) | 同一版の判定・理由・ルール ID、機密除去、接続試験、同梱物を検査。候補作成と外部公開は別の判断とする |
 
 MVP はライブラリで導入から棚卸しまでを一巡できる範囲とする。配布前の試験と制約はリリース候補ごとに記録する。平文 HTTP の本番利用、自動追従、proxy、接続共有、HTTP/2・3、ワイルドカードは個別に安全条件を検証してから拡張する。HTTP の Origin 判定はコアで扱い、本番ガードでは拒否する。
+
+## 診断イベント v2
+
+- TCP 接続に失敗して HTTP を送れなかった場合は `guard_decision=incomplete`、`action=not_sent`、`outcome={"failed":"connection_failed"}`、`notification=connection_failed` とする。通常ルールの判定は保持する。ガード通過・遮断のいずれにも数えず、監査では終了コード 4 を返す。禁止 IP や TLS 検証の失敗は引き続きガード遮断とする。
+- レコーダー内の連番は宛先の集計キーに使わない。単発の Webhook では既定で宛先を unknown にする。非公開の宛先を照合するときは管理者が指定した共通鍵の別名を使い、観測期間の識別子と一致することを検証する。

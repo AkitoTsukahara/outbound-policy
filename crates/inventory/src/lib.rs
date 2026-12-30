@@ -1,4 +1,4 @@
-//! Offline aggregation of local v1 diagnostic callbacks and saved JSON lines.
+//! Offline aggregation of local diagnostic callbacks and saved JSON lines.
 #![forbid(unsafe_code)]
 
 mod comparison;
@@ -7,7 +7,7 @@ mod snapshot;
 pub use comparison::{Comparison, Difference, Incompatible};
 use outbound_policy_core::{
     CompiledPolicy, Decision, Effect, Mode, ReasonCode, Verdict,
-    report::{Action, Destination, GuardDecision, Outcome, Report},
+    report::{Action, Destination, GuardDecision, Notification, Outcome, Report},
     valid_id,
 };
 use outbound_policy_guard::{Scope, classify};
@@ -60,6 +60,8 @@ pub struct Counts {
     pub total: u64,
     pub sent: u64,
     pub blocked: u64,
+    #[serde(default)]
+    pub connection_failures: u64,
     pub delivery_unknown: u64,
     pub internal_exception: u64,
     pub policy: BTreeMap<ReasonCode, u64>,
@@ -97,6 +99,7 @@ pub struct Inventory {
     recorded: u64,
     rejected: u64,
     unattributed: u64,
+    connection_failures: u64,
     incomplete: bool,
     rows: Vec<Row>,
     drafts: Vec<Draft>,
@@ -115,6 +118,7 @@ pub struct Collector<'a> {
     recorded: u64,
     rejected: u64,
     unattributed: u64,
+    connection_failures: u64,
 }
 
 fn public_origin(value: &str) -> bool {
@@ -151,6 +155,10 @@ fn valid_alias(s: &str, scope: Option<&str>) -> bool {
                 .and_then(|v| v.strip_prefix('-'))
                 .is_some_and(hex);
     }
+    false
+}
+
+fn local_sequence(s: &str) -> bool {
     s.strip_prefix("host-")
         .and_then(|n| n.parse::<usize>().ok())
         .is_some_and(|n| (1..=4096).contains(&n) && s == format!("host-{n}"))
@@ -161,6 +169,7 @@ impl Counts {
         self.total += 1;
         match event.outcome {
             Outcome::Sent => self.sent += 1,
+            Outcome::Failed(ReasonCode::ConnectionFailed) => self.connection_failures += 1,
             Outcome::DeliveryUnknown => self.delivery_unknown += 1,
             Outcome::NotSent | Outcome::Failed(_) => self.blocked += 1,
         }
@@ -169,7 +178,9 @@ impl Counts {
             .policy
             .entry(event.policy_decision.borrow().reason)
             .or_default() += 1;
-        if let GuardDecision::Block(reason) = event.guard_decision {
+        if let GuardDecision::Block(reason) = event.guard_decision
+            && reason != ReasonCode::ConnectionFailed
+        {
             *self.guard_blocks.entry(reason).or_default() += 1;
         }
     }
@@ -213,6 +224,7 @@ impl<'a> Collector<'a> {
             recorded: 0,
             rejected: 0,
             unattributed: 0,
+            connection_failures: 0,
         })
     }
 
@@ -235,7 +247,7 @@ impl<'a> Collector<'a> {
 
     fn try_record<D: Borrow<Decision>>(&mut self, event: &Report<'_, D>) -> Result<(), Error> {
         let policy = self.policy.policy();
-        if event.schema_version != 1 {
+        if !matches!(event.schema_version, 1 | 2) {
             return Err(Error::InvalidEvent);
         }
         if event.policy_version != policy.version() || event.mode != policy.mode() {
@@ -274,6 +286,32 @@ impl<'a> Collector<'a> {
         {
             return Err(Error::InvalidEvent);
         }
+        // Read v1 TCP failures without treating the old synthetic block as a violation.
+        let failed = event.outcome == Outcome::Failed(ReasonCode::ConnectionFailed);
+        let legacy = event.guard_decision == GuardDecision::Block(ReasonCode::ConnectionFailed);
+        if failed
+            || event.notification == Notification::ConnectionFailed
+            || legacy
+            || event.guard_decision == GuardDecision::Incomplete
+            || event.action == Action::NotSent
+        {
+            let valid = match event.schema_version {
+                1 => {
+                    legacy
+                        && event.action == Action::Block
+                        && event.notification == Notification::GuardBlocked
+                }
+                2 => {
+                    event.guard_decision == GuardDecision::Incomplete
+                        && event.action == Action::NotSent
+                        && event.notification == Notification::ConnectionFailed
+                }
+                _ => false,
+            };
+            if !failed || !valid {
+                return Err(Error::InvalidEvent);
+            }
+        }
         let sent = event.action == Action::Send;
         if sent != matches!(event.outcome, Outcome::Sent | Outcome::DeliveryUnknown)
             || sent != (event.guard_decision == GuardDecision::Pass)
@@ -308,6 +346,8 @@ impl<'a> Collector<'a> {
                 Some(Endpoint::PublicOrigin(origin.into()))
             }
             Destination::PublicOrigin(_) => return Err(Error::UnapprovedOrigin),
+            // Bare host-N labels carry no recorder identity, even in a single window.
+            Destination::LocalAlias(s) if local_sequence(s) => None,
             Destination::LocalAlias(s) if valid_alias(s, self.window.alias_scope.as_deref()) => {
                 Some(Endpoint::LocalAlias(s.into()))
             }
@@ -315,6 +355,7 @@ impl<'a> Collector<'a> {
             Destination::Unknown => None,
         };
         self.recorded += 1;
+        self.connection_failures += u64::from(failed);
         let (Some(client), Some(destination)) = (event.client, destination) else {
             self.unattributed += 1;
             return Ok(());
@@ -389,7 +430,7 @@ impl<'a> Collector<'a> {
             })
             .collect();
         Inventory {
-            schema_version: 1,
+            schema_version: 2,
             policy_version: policy.version().into(),
             mode: policy.mode(),
             incomplete: self.rejected > 0
@@ -400,6 +441,7 @@ impl<'a> Collector<'a> {
             recorded: self.recorded,
             rejected: self.rejected,
             unattributed: self.unattributed,
+            connection_failures: self.connection_failures,
             rows: self.rows.into_values().collect(),
             drafts,
             unobserved_allow_ids,

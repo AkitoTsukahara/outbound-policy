@@ -82,6 +82,13 @@ impl Status {
         let outcome = match result {
             Ok(_) => Outcome::Sent,
             Err(DeliveryUnknown) => Outcome::DeliveryUnknown,
+            Err(ConnectionFailed) => {
+                return Self {
+                    guard: GuardDecision::Incomplete,
+                    action: Action::NotSent,
+                    outcome: Outcome::Failed(ConnectionFailed),
+                };
+            }
             Err(reason) => {
                 return Self {
                     guard: GuardDecision::Block(*reason),
@@ -99,7 +106,9 @@ impl Status {
 }
 
 fn notify(mode: Mode, verdict: Verdict, guard: GuardDecision) -> Notification {
-    if matches!(guard, GuardDecision::Block(_)) {
+    if guard == GuardDecision::Incomplete {
+        Notification::ConnectionFailed
+    } else if matches!(guard, GuardDecision::Block(_)) {
         Notification::GuardBlocked
     } else if verdict == Verdict::Deny && mode != Mode::Discovery {
         Notification::PolicyViolation
@@ -254,7 +263,7 @@ impl Diagnostics {
             .call_site
             .filter(|s| self.labels.call_sites.contains(*s));
         let event = Report {
-            schema_version: 1,
+            schema_version: 2,
             policy_version: policy.version(),
             mode: policy.mode(),
             unix_seconds: request.unix_seconds,
