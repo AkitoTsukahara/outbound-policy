@@ -55,7 +55,7 @@ class Billing {
 JDK を設定すると、最初の URL に `ALLOW candidate · explicit_allow · invoice-notification`、次に `DENY candidate · no_match`、最後の引数に `UNKNOWN` が表示されます。設定変更後に表示が古い場合は対象の Java ファイルで再検査してください。
 
 - 直接連結した `HttpRequest.newBuilder(URI.create("…"))` と `build()` が対象です。メソッド省略時は GET、明示指定は GET・DELETE・POST・PUT に対応します。名前解決が必要な IP 条件、動的 URL、変数を介した組み立てや未対応の連結は確定できません。
-- `newBuilder` や `fetch`、`send`、`get` など一部のメソッド名から未対応の呼び出しを拾います。HTTP 以外の同名メソッドも UNKNOWN になり得ます。任意の SDK や他言語を網羅しません。指摘のない箇所も含め、実際の通信の安全性は保証されません。
+- `newBuilder` や `fetch`、`send`、`get` など一部のメソッド名から未対応の呼び出しを拾います。型を解決できた Java の `Map.get`、`Map.put`、`List.get` は除外します。未解決の呼び出しや動的 URL は弱い警告で UNKNOWN と表示します。JDK を設定していない場合など、HTTP 以外の同名メソッドも UNKNOWN になり得ます。任意の SDK や他言語を網羅しません。指摘のない箇所も含め、実際の通信の安全性は保証されません。
 - 検査は Settings の Editor → Inspections → Outbound Policy で個別に切り替えられます。ファイルは 100 万文字、1 回の静的評価は 256 件が上限です。
 
 ## 期間を比べる
@@ -64,4 +64,4 @@ JDK を設定すると、最初の URL に `ALLOW candidate · explicit_allow ·
 2. **Tools → Outbound Policy: Review Local Reports…** で、Current に今回、Previous に前回の設定・観測範囲・診断を順に選びます。診断には JSONL、単一イベント、イベントの JSON 配列、[CLI](cli.md) の `--json inventory` 出力を使えます。各ファイルは 100 万文字以内です。表示を許可する Origin を含む scope は信頼できる管理者のものを選んでください。
 3. 読み取り専用の一覧で送信・遮断件数、違反と下書きを確認します。例では notify.example の POST は前回許可されていたため新規違反です。同じクライアント、宛先、メソッドで前回も同種の違反があると継続違反です。通常ルール違反とガード拒否は別に集計します。
 
-期間の重複、記録の欠落や[比較条件](inventory.md)の不一致がある場合は新規・継続を区別しません。集計済みの JSON から元のリクエストは復元できません。出所を確認したファイルを使用してください。下書きは未承認で、パスや業務上の必要性の確認が必要です。プラグインはルールを追加せず、ファイルも保存しません。
+期間の重複・逆順、収集率 100% 未満、記録の欠落や[比較条件](inventory.md#差分を違反の分類に使える条件)の不一致がある場合は新規・継続を区別しません。集計済みの JSON から元のリクエストは復元できません。出所を確認したファイルを使用してください。下書きは未承認で、パスや業務上の必要性の確認が必要です。プラグインはルールを追加せず、ファイルも保存しません。

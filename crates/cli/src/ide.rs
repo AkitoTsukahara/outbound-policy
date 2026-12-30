@@ -93,15 +93,11 @@ fn review(current: Inventory, previous: Option<Inventory>) -> String {
     let mut text = current.to_string();
     let before = previous.as_ref().and_then(|old| {
         let diff = old.compare(&current);
-        if diff.difference.is_none()
-            || old.incomplete()
-            || current.incomplete()
-            || old.window().end > current.window().start
-        {
+        if !diff.can_classify_violations() {
             let _ = writeln!(
                 text,
                 "UNKNOWN · 比較不能（期間・欠損・収集条件を確認） {:?}",
-                diff.incomparable
+                diff.violation_incomparable
             );
             return None;
         }

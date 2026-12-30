@@ -5,12 +5,20 @@ import com.intellij.codeInspection.*
 import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.openapi.vfs.VFileProperty
 import com.intellij.psi.*
+import com.intellij.psi.util.InheritanceUtil
 import com.intellij.psi.util.PsiTreeUtil
 
 private data class Candidate(val location: PsiElement, val request: Observation? = null)
 
 private val marker = Regex("""// outbound-policy-client: ([A-Za-z0-9._-]{1,64})""")
 private val sdkCalls = setOf("get", "post", "put", "delete", "patch", "request", "send", "sendAsync", "execute", "fetch")
+
+private fun PsiMethodCallExpression.isCollectionAccess(): Boolean {
+    if (project.isDefault) return false
+    val owner = resolveMethod()?.containingClass ?: return false
+    return InheritanceUtil.isInheritor(owner, "java.util.Map") ||
+        InheritanceUtil.isInheritor(owner, "java.util.List")
+}
 
 private fun PsiMethodCallExpression.ownerIs(name: String): Boolean {
     val qualifier = methodExpression.qualifierExpression ?: return false
@@ -74,6 +82,7 @@ class JavaRequestInspection : LocalInspectionTool() {
             val name = it.methodExpression.referenceName
             when {
                 name == "newBuilder" -> extract(it, client)
+                (name == "get" || name == "put") && it.isCollectionAccess() -> null
                 name in sdkCalls -> Candidate(it.methodExpression.referenceNameElement ?: it)
                 else -> null
             }
@@ -89,7 +98,7 @@ class JavaRequestInspection : LocalInspectionTool() {
         return candidates.map { candidate ->
             val message = if (candidate.request == null) "UNKNOWN · dynamic URL or unsupported call"
                 else describe(decisions?.next())
-            val style = if (message.startsWith("ALLOW")) ProblemHighlightType.WEAK_WARNING
+            val style = if (candidate.request == null || message.startsWith("ALLOW")) ProblemHighlightType.WEAK_WARNING
                 else ProblemHighlightType.GENERIC_ERROR_OR_WARNING
             manager.createProblemDescriptor(candidate.location, "Outbound Policy · $message", isOnTheFly,
                 LocalQuickFix.EMPTY_ARRAY, style)

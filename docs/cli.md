@@ -35,6 +35,8 @@ d=fixtures/inventory
 
 [対象期間と表示を承認した Origin](../fixtures/inventory/scope-1.json) は信頼できる集計担当者が指定します。[集計条件](inventory.md) に従ってイベントを照合します。`audit` の denied は通常判定の拒否、blocked は遮断動作で、重複し得ます。TCP 接続失敗は `connection_failures` に数え、遮断数には含めません。`draft` は Discovery 専用です。候補は未承認で、設定ファイルを書き換えません。
 
+`diff` は [違反の新規・継続を分類できない場合](inventory.md#差分を違反の分類に使える条件) に終了コード 4 を返します。両期間が同率の標本、重複、逆順の場合でも、他の条件が揃えば探索用の `difference` は残ります。`--json` では `violation_incomparable` で分類できない理由を確認できます。
+
 ## CI の終了コード
 
 `--json` で結果を標準出力に、入力・入出力エラーは固定コードの JSON を標準エラーに出します。
