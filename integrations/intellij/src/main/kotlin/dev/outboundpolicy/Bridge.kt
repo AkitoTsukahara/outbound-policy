@@ -12,7 +12,7 @@ import java.util.concurrent.TimeUnit
 
 internal const val POLICY = "outbound-policy.json"
 internal const val MAX_CHARS = 1_000_000
-internal class Observation(val client: String, val method: String, val raw_url: String)
+internal class Observation(val client: String, val method: String, val raw_url: String, val resolution: com.google.gson.JsonElement? = null)
 internal class Period(val policy: String, val scope: String, val data: String)
 
 /** Pipe only. Do not log child output or include project content in argv. */

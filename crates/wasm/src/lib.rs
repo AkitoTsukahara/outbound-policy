@@ -4,6 +4,11 @@ use outbound_policy_core::{CompiledPolicy, Policy, offline::Observation};
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]
+pub fn core_version() -> String {
+    outbound_policy_core::VERSION.into()
+}
+
+#[wasm_bindgen]
 pub struct Evaluator(CompiledPolicy);
 
 #[wasm_bindgen]

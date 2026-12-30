@@ -132,3 +132,32 @@ fn ide_checks_models_without_disclosing_inputs() {
     );
     run(&["ide"], &review.to_string(), 2);
 }
+
+#[test]
+fn shared_release_contract() {
+    use outbound_policy_core::{Policy, offline::Observation};
+    let mut data: Value =
+        serde_json::from_str(include_str!("../../../fixtures/conformance.json")).unwrap();
+    let inputs = data["observations"].as_array().unwrap();
+    let lines = inputs
+        .iter()
+        .map(Value::to_string)
+        .collect::<Vec<_>>()
+        .join("\n");
+    let requests: Vec<Observation> = serde_json::from_value(data["observations"].clone()).unwrap();
+    for mode in ["discovery", "report_only", "enforce"] {
+        data["policy"]["mode"] = mode.into();
+        let source = data["policy"].to_string();
+        let policy = Policy::parse_schema(&source).unwrap().compile().unwrap();
+        let actual: Vec<_> = requests.iter().map(|r| r.evaluate(&policy)).collect();
+        assert_eq!(serde_json::json!(actual), data["decisions"]);
+        let file =
+            std::env::temp_dir().join(format!("outbound-{}-{mode}.jsonl", std::process::id()));
+        let mut fd = std::fs::File::create_new(&file).unwrap();
+        fd.write_all(lines.as_bytes()).unwrap();
+        drop(fd);
+        let cli = run(&["evaluate", "-", file.to_str().unwrap()], &source, 4);
+        std::fs::remove_file(file).unwrap();
+        assert_eq!(cli, data["decisions"]);
+    }
+}

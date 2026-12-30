@@ -17,6 +17,7 @@ use std::{
 };
 
 const HELP: &str = "outbound-policy [--json] COMMAND
+  --version
   validate POLICY
   evaluate POLICY OBSERVATIONS.jsonl
   audit POLICY SCOPE EVENTS.jsonl
@@ -102,6 +103,17 @@ fn run(args: &[&str], json: bool, out: &mut impl Write) -> Result<u8, Error> {
         return Err(Error::Input("multiple_stdin"));
     }
     match args {
+        ["--version"] => {
+            let version = env!("CARGO_PKG_VERSION");
+            let core = outbound_policy_core::VERSION;
+            render(
+                out,
+                &json!({"version":version, "core":core}),
+                || format!("outbound-policy {version} (core {core})"),
+                json,
+            )?;
+            Ok(0)
+        }
         ["ide"] if json => ide::respond(out),
         ["--help"] | ["-h"] => {
             writeln!(out, "{HELP}")?;

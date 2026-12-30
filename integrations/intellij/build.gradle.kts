@@ -36,6 +36,7 @@ intellijPlatform {
 }
 
 tasks.processResources {
+    from("../../LICENSE") { into("META-INF") }
     from(listOf("../../examples/billing.json", "../../fixtures/observations.jsonl", "../../fixtures/billing-decisions.json")) {
         into("dev/outboundpolicy/fixtures")
     }
@@ -52,5 +53,6 @@ tasks.runIde {
 }
 
 tasks.processTestResources {
+    from("../../fixtures/conformance.json")
     from("../../fixtures/inventory") { into("inventory") }
 }

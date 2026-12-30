@@ -23,6 +23,7 @@
     "dist/bindings.js",
     "dist/bindings_bg.wasm",
     "dist/LICENSE",
+    "dist/THIRD_PARTY.txt",
     "NOTICES.txt",
     "webhook.js",
     "webhook.d.ts"
