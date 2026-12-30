@@ -14,9 +14,9 @@
 
 ## 登録と境界
 
-- プラグイン ID は `dev.outboundpolicy.idea`、アクション ID は `OutboundPolicy.CheckEvaluator`。ToolsMenu に登録する。必須は com.intellij.modules.platform のみ。Java、PHP、JavaScript、Kotlin の言語プラグインへの依存はない。言語固有機能は任意依存に分離する。
+- プラグイン ID は `dev.outboundpolicy.idea`、アクション ID は `OutboundPolicy.CheckEvaluator`。ToolsMenu に登録する。必須は com.intellij.modules.platform のみ。JSON と Java は任意依存で、各プラグインのロード時に別の XML から拡張を登録する。
 - 管理された絶対パスだけを ProcessBuilder に渡す。シェルを介さず、PATH や開いているプロジェクトから実行ファイルを探さない。プロジェクトの Gradle スクリプトを実行するのは開発者が信頼済みのソースをビルドする場合に限る。
-- 一時ディレクトリへ同梱の架空データを展開し、`--json evaluate` だけを呼ぶ。終了コード 1 と期待する JSON 全体の一致を要求する。整形だけが変わっても UNKNOWN となる厳格な比較であり、一般の判定 API として再利用しない。
+- 互換性確認では一時ディレクトリへ同梱の架空データを展開し、`--json evaluate` だけを呼ぶ。終了コード 1 と期待する JSON 全体の一致を要求する。整形だけが変わっても UNKNOWN となる厳格な比較であり、一般の判定 API として再利用しない。
 - 25 ms 間隔で中断を確認し、キャンセル、プロジェクト破棄、起動後 5 秒の期限超過で子プロセスを停止する。終了時に一時ファイルを削除する。エラー時にパス、標準出力、標準エラーを UI に表示しない。
 
 ## ビルドと試験
@@ -30,8 +30,16 @@ cd integrations/intellij
 
 手元の SDK を使う場合は `-PlocalIdea=/absolute/path/to/IDE`（macOS はアプリ内 Contents）を追加する。依存が取得済みなら `--offline` を使える。[手動確認](../intellij.md) と [試験表](../research/verification.md) も参照。
 
-2026-12-30 に macOS x86_64、IDEA 261.22158.277 のテスト環境で、Rust debug CLI の起動から固定 2 件の照合・後片付けまでを 10 回測定した。初回 437 ms、続く 9 回は 11.9〜18.3 ms（中央値 12.7 ms）。単一環境での参考値で、JNI と Wasm は未測定。入力ごとのプロセス起動は避ける。#13 では変更の集約、古い結果の破棄と一括評価を検討する。
+2026-12-30 に macOS x86_64、IDEA 261.22158.277 のテスト環境で、Rust debug CLI の起動から固定 2 件の照合・後片付けまでを 10 回測定した。初回 437 ms、続く 9 回は 11.9〜18.3 ms（中央値 12.7 ms）。単一環境での参考値で、JNI と Wasm は未測定。入力ごとのプロセス起動は避ける。#13 ではファイルごとに一括評価する。大規模プロジェクトでの頻度や負荷は #12 で測定する。
 
 ## ビルド依存と帰属
 
 Gradle 9.0.0 Wrapper は Gradle, Inc. の生成物を [Apache-2.0](../../integrations/intellij/gradle/wrapper/LICENSE) と [NOTICE](../../integrations/intellij/gradle/wrapper/NOTICE) 付きで管理する。JetBrains の Kotlin JVM 2.3.0 と IntelliJ Platform Gradle Plugin 2.20.1 は Apache-2.0、JUnit 4.13.2 は JUnit Team の EPL-1.0。IDEA 2026.1 とテスト基盤は JetBrains 提供の開発環境として使用する。これらのツールや IDE、Kotlin 標準ライブラリは配布 ZIP に同梱しない。
+
+## 設定・Java・診断の境界
+
+- JSON の補完と `OutboundPolicyConfiguration` は `outbound-policy.json` が対象。Rust の ConfigError の index を JSON 配列の要素に対応付ける。Java の `OutboundHttpCandidate` は先頭行にクライアント ID を指定したファイルだけを検査する。メソッドの所有クラスを確認し、解決できない場合は完全修飾の構文だけを候補にする。インデックスのない既定プロジェクトでは構文だけを見る。変数や任意の SDK の意味を推測しない。
+- `--json ide` は内部用の標準入力プロトコル。inspect は設定の原文と通常評価用の入力配列を受け取る。選択した情報を引数や一時ファイルに残さない。標準エラーを破棄し、結果上限は 200 万バイト、入力は 16 MiB 未満、起動後の待機は 5 秒。Inspection はキャンセルを伝播し、レポートは選択時から文書が変わったら結果を表示しない。
+- Tools の `OutboundPolicy.Review` はエディターで開いたローカル JSON・JSONL から選択する。review では期間ごとに policy、scope、data の原文を渡す。イベントは Collector、集計済み JSON は read_snapshot で表示許可、期間、版、識別子、件数と下書きの制約を再確認する。集計済みデータの真正性や元イベントとの一致は検証できない。信頼した保存元を使う。
+- 違反のキーはクライアント、宛先、メソッド、通常違反またはガード拒否の種別。期間の重複、部分収集、欠損や既存の比較条件の不一致を検出したら分類を抑止する。過去に送信した事実と過去にも違反していた事実を区別する。
+- IDEA 同梱の Google Gson 2.13.2（Apache-2.0）を入出力に使用。プラグイン ZIP への再同梱なし。レポートは読み取り専用のプレーンテキストで表示する。

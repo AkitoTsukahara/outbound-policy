@@ -12,7 +12,7 @@ Rust の純粋な判定コアを一つに保つ。同じ設定と観測値なら
 | [outbound-policy-inventory](crates/inventory/src/lib.rs) | ローカルの記録を集計し、期間差分と未承認の候補を作る。診断コールバックと保存済み JSONL を同じ処理に渡す |
 | CLI | ファイルの入出力と終了コードを担当 |
 | npm | Wasm と JavaScript の API でコアを呼ぶ。Rust と共通の入力例で JSON の結果を照合。[Node.js・PHP の専用アダプター](docs/development/bindings.md) は別プロセスで Rust の HTTPS クライアントを使用 |
-| IntelliJ Platform | [Kotlin/JVM から別プロセスの CLI を起動](docs/development/intellij.md)。同梱サンプルで通常判定を照合し、実行・照合失敗は UNKNOWN。設定編集、静的解析、診断閲覧は #13 |
+| IntelliJ Platform | [Kotlin/JVM から別プロセスの CLI を起動](docs/development/intellij.md)。同梱サンプルで通常判定を照合し、実行・照合失敗は UNKNOWN。Kotlin の JSON・Java PSI アダプターが位置を保持し、通常判定と集計は Rust に委譲。レポート閲覧は明示操作のみ |
 
 ## JSON v1 と API の境界
 

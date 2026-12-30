@@ -14,6 +14,8 @@ private val sdkCalls = setOf("get", "post", "put", "delete", "patch", "request",
 
 private fun PsiMethodCallExpression.ownerIs(name: String): Boolean {
     val qualifier = methodExpression.qualifierExpression ?: return false
+    // The IDE's default project has no index for Java resolution.
+    if (project.isDefault) return qualifier.text == name
     val resolved = resolveMethod()
     if (resolved != null) return resolved.containingClass?.qualifiedName == name
     // Fully qualified syntax can also be checked in source-only projects.
@@ -30,13 +32,13 @@ private fun extract(builder: PsiMethodCallExpression, client: String): Candidate
     val reference = builder.parent as? PsiReferenceExpression ?: return Candidate(expression)
     val next = reference.parent as? PsiMethodCallExpression ?: return Candidate(expression)
     val method = when (reference.referenceName) {
-        "build" -> "GET"
+        "build" -> if (next.argumentList.expressionCount == 0) "GET" else return Candidate(expression)
         "GET", "DELETE", "POST", "PUT" -> {
             val verb = reference.referenceName ?: return Candidate(expression)
             val count = if (verb == "POST" || verb == "PUT") 1 else 0
             val end = next.parent as? PsiReferenceExpression
             if (next.argumentList.expressionCount != count || end?.referenceName != "build" ||
-                end.parent !is PsiMethodCallExpression) return Candidate(expression)
+                (end.parent as? PsiMethodCallExpression)?.argumentList?.expressionCount != 0) return Candidate(expression)
             verb
         }
         else -> return Candidate(expression)
@@ -78,9 +80,9 @@ class JavaRequestInspection : LocalInspectionTool() {
         }
         if (candidates.isEmpty()) return null
         val requests = candidates.mapNotNull { it.request }
-        val policy = file.containingDirectory?.findFile(POLICY)?.takeIf {
-            !it.virtualFile.`is`(VFileProperty.SYMLINK) && it.textLength <= MAX_CHARS
-        }
+        val policy = file.containingDirectory?.virtualFile?.findChild(POLICY)?.takeIf {
+            !it.`is`(VFileProperty.SYMLINK) && !it.isDirectory && it.length <= 4L * MAX_CHARS
+        }?.let { file.manager.findFile(it) }?.takeIf { it.textLength <= MAX_CHARS }
         val reply = if (policy != null && requests.isNotEmpty()) Bridge.inspect(policy.text, requests) else null
         val decisions = reply?.get("decisions")?.takeIf { it.isJsonArray && it.asJsonArray.size() == requests.size }
             ?.asJsonArray?.iterator()

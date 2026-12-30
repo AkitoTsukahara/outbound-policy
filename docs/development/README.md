@@ -3,7 +3,7 @@
 ## 提供方針
 
 - **npm ライブラリ**として Rust の判定コアを Wasm/JavaScript 経由で提供します。[Node.js・PHP の連携と試験手順](bindings.md) を参照してください。
-- **JetBrains IntelliJ Platform プラグイン**を Kotlin/JVM で開発します。[IntelliJ IDEA と Rust CLI の連携・ビルド手順](intellij.md) を参照してください。設定編集、静的解析、レポート閲覧は #13 の対象です。
+- **JetBrains IntelliJ Platform プラグイン**を Kotlin/JVM で開発します。[IntelliJ IDEA と Rust CLI の連携・ビルド手順](intellij.md) を参照してください。[利用例](../intellij.md) に設定編集、Java の静的解析、レポート閲覧の手順があります。
 - Rust の実行時アダプターは [Hyper の HTTP/1.1 接続 API](connection-guard.md) を使用します。通信制御の対象は検証済みアダプターを通過する要求に限ります。
 
 ## 開発

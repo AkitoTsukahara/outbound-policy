@@ -20,6 +20,27 @@ class InspectionTest : BasePlatformTestCase() {
         assertFalse(error.description.contains("invoice-notification"))
     }
 
+    fun testRuleKeyCompletion() {
+        myFixture.configureByText(POLICY, """{"rules":[{"client":"billing","<caret>":""}]}""")
+        val keys = myFixture.completeBasic().map { it.lookupString }
+        assertTrue(keys.containsAll(listOf("id", "effect", "methods", "path", "origin", "ips")))
+        assertFalse(keys.contains("client"))
+    }
+
+    fun testMissingPolicyAndOptIn() {
+        myFixture.enableInspections(JavaRequestInspection())
+        val source = """
+            class Demo { void build() {
+              java.net.http.HttpRequest.newBuilder(java.net.URI.create("https://notify.example")).build();
+            } }
+        """.trimIndent()
+        myFixture.configureByText("Demo.java", source)
+        assertFalse(myFixture.doHighlighting().any { it.description?.startsWith("Outbound Policy") == true })
+        myFixture.configureByText("Demo.java", "// outbound-policy-client: billing\n" + source)
+        val issue = myFixture.doHighlighting().single { it.description?.startsWith("Outbound Policy") == true }
+        assertTrue(issue.description.contains("UNKNOWN"))
+    }
+
     fun testRequests() {
         myFixture.addFileToProject(POLICY, resource("fixtures/billing.json"))
         myFixture.enableInspections(JavaRequestInspection())

@@ -38,9 +38,11 @@ cargo run --locked -p outbound-policy-cli -- --json validate examples/billing.js
 
 [Node.js と PHP の利用ガイド](docs/integrations.md) には、Node.js での Wasm 判定と、両言語から専用の Rust クライアントで JSON Webhook を送る例があります。既存の fetch や Guzzle の通信には影響しません。
 
-## IntelliJ IDEA で評価器を確認する
+## IntelliJ IDEA で設定と送信先を確認する
 
-[試験版プラグイン](docs/intellij.md) を使うと、IntelliJ IDEA 2026.1 の Tools メニューから、手元の Rust CLI がサンプルの POST を許可し GET を拒否することを確認できます。対象は同梱のサンプルだけです。プロジェクトの通信を監視・制御する機能はありません。
+[IntelliJ IDEA 2026.1 向けプラグイン](docs/intellij.md) は、設定ファイルの補完・検証と、Java の HTTP リクエスト候補の検査に対応しています。ローカルの Rust CLI を使い、送信せずに判定理由と一致したルールを確認できます。静的に判定できない呼び出しは `UNKNOWN` と表示します。
+
+Tools メニューから保存済みの診断を開くと、送信先の一覧、新規・継続違反と未承認のルール候補を確認できます。プラグインはアプリの通信を制御せず、設定を自動変更しません。
 
 ## Rust で試す
 

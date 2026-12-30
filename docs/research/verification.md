@@ -174,3 +174,17 @@ F03 は送信前の検査。実際の TLS 接続と応答は Rust クライア�
 | I01 | IDEA 261 の ActionManager から登録 ID を取得し、Rust CLI で請求通知 2 件を一括評価 | アクションをロードできる。POST の explicit_allow とルール ID、GET の no_match と空のルール ID 一覧が一致 |
 | I02 | CLI 未指定、相対パス、ファイル欠落、出力の一部欠落、異常な終了コードを再現 | すべて UNKNOWN。CLI のエラーや部分的な許可を表示しない |
 | I03 | 応答しないテストプロセスを短い期限と明示的キャンセルで停止 | 待ち続けず UNKNOWN。実際の HTTP 送信なし |
+
+## 9. IntelliJ の編集支援と診断
+
+[IDE fixture](../../integrations/intellij/src/test/kotlin/dev/outboundpolicy/InspectionTest.kt) と [CLI テスト](../../crates/cli/tests/cli.rs) を実行する。
+
+| ID | 入力 | 合格条件 |
+|---|---|---|
+| I04 | 設定の mode、ルールのキー、不正な Origin | 候補に既存キーを含めず、invalid_rule は対象ルールの先頭を指す |
+| I05 | 同一ファイルの POST、GET、動的 URL、SDK 呼び出し | 該当位置に許可候補とルール ID、拒否候補と理由、UNKNOWN 2 件。生 URL は診断に含めない |
+| I06 | 明示指定なし、設定欠落 | 指定なしは対象外。設定欠落時は UNKNOWN |
+| I07 | 2 期間のイベント、同じ違反を含む後続期間、期間重複 | 新規・継続違反と未承認候補を区別。比較不能時は新規判定しない |
+| I08 | JSON 配列、CLI の inventory 出力、不正な表示先と承認済みに変更した下書き | 正常な集計は同じ表示。不正入力は内容を表示せず拒否 |
+
+macOS x86_64 上の IDEA 2026.1（261.22158.277）を runIde でヘッドレス起動し、検証専用の ApplicationStarter から登録アクション、設定エラーの位置、Java の 4 件の種別と行、保存済みイベントの新規違反・下書き表示用データを確認した。検証用の起動コードは ZIP に含まない。手動の画面操作は未検証。[利用ガイド](../intellij.md) に画面での再現手順を記載した。
