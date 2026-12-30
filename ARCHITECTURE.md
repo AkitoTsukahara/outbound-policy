@@ -8,7 +8,7 @@ Rust の純粋な判定コアを一つに保つ。同じ設定と観測値なら
 | --- | --- |
 | [outbound-policy-core](crates/core/src/lib.rs) | JSON 設定の検証、URL の正規化、ルール照合と理由コードの生成 |
 | [接続ガード](docs/development/connection-guard.md) | 全候補の分類、内部例外、接続先の選択、peer と送信直前の設定・期限の照合 |
-| 実行時アダプター | 生 URL の取得、DNS、全候補の検査、接続先固定、TLS、送信制御、結果の記録。条件は [D1〜D5](THREAT_MODEL.md#6-設計判断と再検討条件) に従う |
+| [outbound-policy-https](crates/https/src/lib.rs) | 生 URL の取得、DNS、全候補の検査、接続先固定、TLS、送信制御、結果の記録。条件は [D1〜D5](THREAT_MODEL.md#6-設計判断と再検討条件) に従う |
 | [outbound-policy-inventory](crates/inventory/src/lib.rs) | ローカルの記録を集計し、期間差分と未承認の候補を作る。診断コールバックと保存済み JSONL を同じ処理に渡す |
 | CLI | ファイルの入出力と終了コードを担当 |
 | npm | Wasm と JavaScript の API でコアを呼ぶ。Rust と共通の入力例で JSON の結果を照合。実通信への介入は別のランタイム連携で検証 |
@@ -25,7 +25,7 @@ Rust の純粋な判定コアを一つに保つ。同じ設定と観測値なら
 
 ## 診断の境界
 
-- `Guard::plan` は低レベルの接続計画 API で、診断を生成しない。診断を使うアダプターは `Diagnostics::execute` を入口とし、[接続契約](docs/development/connection-guard.md) に従って transport 内で peer、TLS と送信直前の条件を検証する。要求の時刻は記録用で、例外審査には独立して渡された時計を使う。
+- `Guard::plan` は低レベルの接続計画 API で、診断を生成しない。診断を使うアダプターは `Diagnostics::execute` または `execute_async` を入口とし、[接続契約](docs/development/connection-guard.md) に従って transport 内で peer、TLS と送信直前の条件を検証する。要求の時刻は記録用で、例外審査には独立して渡された時計を使う。
 - transport が HTTP 応答を受け取った場合はステータスコードにかかわらず送信済みとする。送達が不明なときは必ず `DeliveryUnknown` を返す。ほかのエラーは HTTP 送信前の失敗として扱う。
 - 診断を有効にした要求ごとに同期コールバックを一度呼ぶ。ローカル保存の障害はコールバックの Err で伝える。下位エラーの内容は破棄し、通信結果を変更せずに audit_failed を返す。panic は回復対象に含めない。
 - 開発版の報告形式に notification、internal_exception、任意の call_site を追加し、未登録の client を null にした。既存の公開済みスキーマはない。

@@ -47,7 +47,7 @@ for (const input of inputs) {
 
 ## 2. Rust コアの検証と実接続の試験方法
 
-[URL 入力例](../../fixtures/urls.json) と [評価テスト](../../crates/core/tests/evaluate.rs) で U01〜U05 の URL 処理と P01〜P04 を確認した。再現コマンドは `cargo test -p outbound-policy-core --locked`。文書用 IP の allow は通常ルールへの一致だけを示す。製品用アダプターの Host 上書きや送信経路の検証は #9 で扱う。
+[URL 入力例](../../fixtures/urls.json) と [評価テスト](../../crates/core/tests/evaluate.rs) で U01〜U05 の URL 処理と P01〜P04 を確認した。再現コマンドは `cargo test -p outbound-policy-core --locked`。文書用 IP の allow は通常ルールへの一致だけを示す。専用クライアントでは Host を設定する API を公開せず、第 4 節で受信した Host を照合する。
 
 以下は [#5](https://github.com/AkitoTsukahara/outbound-policy/issues/5)〜[#9](https://github.com/AkitoTsukahara/outbound-policy/issues/9) と [#12](https://github.com/AkitoTsukahara/outbound-policy/issues/12) で実行する受け入れ条件。実施済みの範囲は第 4 節に記載する。試験 ID は共通 fixture と結果の照合に使う。
 
@@ -89,7 +89,25 @@ for (const input of inputs) {
 | G12 | 応答前の切断は HTTP 受信 1 件、delivery_unknown。自動再送なし |
 | G13・G14 | 301、302、303、307、308 の各要求につき resolve、connect、HTTP 受信は各 1 回。明示的な次の要求は新しく審査 |
 
-[通常試験](../../crates/guard/tests/guard.rs) では 3 モード、IPv6、NODATA 相当の空の片系、G05 の境界、G10 の非対応経路、G11 のインスタンス変更・失効を検査する。実 DNS の CNAME・タイムアウト、OS の proxy 設定、認証情報の転送、製品用クライアントの接続共有は未検証。下表は製品用アダプターにも適用する。
+[通常試験](../../crates/guard/tests/guard.rs) では 3 モード、IPv6、NODATA 相当の空の片系、G05 の境界、G10 の非対応経路、G11 のインスタンス変更・失効を検査する。この段階の resolver は固定値を返す。
+
+### #9 の公開 HTTPS クライアント
+
+[公開 API の隔離試験](../../crates/https/tests/https_isolated.rs) を [Linux のネットワーク名前空間](../../scripts/test-isolated.sh) で単独実行する。設定版は test。実際の TCP、DNS メッセージ、TLS、HTTP/1.1 を使い、DNS の応答内容と信頼する試験証明書だけを制御する。名前空間内の TCP ActiveOpens の増分、DNS サーバーが受け取った質問、各サーバーの受信、イベントを突き合わせる。外部経路はない。
+
+[初回実測 71d15a3](https://github.com/AkitoTsukahara/outbound-policy/actions/runs/52743713477) では次の結果を確認した。DNS 欄は A・AAAA を載せる TCP 接続数。HTTP 欄は宛先が受け取った要求数。いずれも 1 要求あたりの値。
+
+| 条件 | DNS | 宛先 TCP | HTTP |
+| --- | ---: | ---: | ---: |
+| 全モードの許可、Discovery・Report-only の通常違反 | 1 | 1 | 1 |
+| Enforce で no_match または explicit_deny が確定 | 0 | 0 | 0 |
+| 未承認の内部 IP、禁止候補の混在、AAAA の SERVFAIL、CNAME 矛盾 | 1 | 0 | 0 |
+| 承認済み内部宛先、IPv6 のみの応答 | 1 | 1 | 1 |
+| 証明書名の不一致 | 1 | 1 | 0 |
+| 応答前の切断、301・302・303・307・308 | 1 | 1 | 1 |
+
+[追加試験 1dfdb7f](https://github.com/AkitoTsukahara/outbound-policy/actions/runs/52744047074) では IP リテラルで DNS 接続 0 件、A と AAAA の両方がある場合に宛先接続 1 件、先頭候補の接続失敗時に代替候補への接続 0 件を確認した。別要求として明示した拒否対象の転送先は DNS・宛先接続とも 0 件だった。
+正常時は SNI、Host とポート、パスとクエリ、Authorization、POST 本文を受信側で照合した。診断に機密マーカーが残らないことも確認した。別途 [初期化テスト](../../crates/https/tests/init.rs) で環境 proxy と未対応経路を拒否する。OS の透過転送、組織ごとの経路、実運用 DNS の可用性、外部サービスの動作は試験対象外。
 
 ### 受け入れ条件
 

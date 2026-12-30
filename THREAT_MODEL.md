@@ -87,4 +87,6 @@ flowchart TD
 - **D4 — 直結・単発を優先。** proxy 必須環境で勝手に直結しない。明示的な直結構成を確認できない場合は利用不可。将来 proxy を許すには、最終宛先を代理側でも制御し証跡を突き合わせる。プール再導入には各要求の再認可、Origin・peer・設定版・例外期限・TLS 条件の再照合、失効時の破棄と性能比較を求める。
 - **D5 — middleware だけで合格にしない。** [reqwest 0.13.6 の設定](https://docs.rs/reqwest/0.13.6/reqwest/struct.ClientBuilder.html)では自動追従、システム proxy、再試行、名前ごとの解決上書きに注意する。[応答の remote_addr](https://docs.rs/reqwest/0.13.6/reqwest/struct.Response.html#method.remote_addr) は事後情報である。送信前照合ができなければ下位コネクターを検討し、能力が不足する構成を対応済みに含めない。
 
-[接続契約](docs/development/connection-guard.md) を試験専用のアダプターで検証した。製品用アダプターで[試験表](docs/research/verification.md)の接続証跡が揃うまで、SSRF 防御を検証済みと表示しない。
+- **D6 — 直結を管理者が明示した構成だけを受け付ける。** 専用クライアントで数値アドレスへの接続から HTTP 送信までを管理する。DNS サーバーと追加の信頼ルートは管理者が固定する。ホスト OS の経路、DNS サーバー、追加 CA の信頼性はアプリ外の前提となる。
+
+[接続契約](docs/development/connection-guard.md) を専用クライアントで検証した。[隔離試験](docs/research/verification.md) の範囲を越えて一般の SSRF 防御や経路の完全性を保証しない。
