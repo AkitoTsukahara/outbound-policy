@@ -1,5 +1,6 @@
 //! Offline only. Never echo source lines, command arguments, or OS error messages.
 #![forbid(unsafe_code)]
+mod ide;
 use outbound_policy_core::{
     CompiledPolicy, Decision, Mode, Policy, Verdict,
     offline::Observation,
@@ -101,6 +102,7 @@ fn run(args: &[&str], json: bool, out: &mut impl Write) -> Result<u8, Error> {
         return Err(Error::Input("multiple_stdin"));
     }
     match args {
+        ["ide"] if json => ide::respond(out),
         ["--help"] | ["-h"] => {
             writeln!(out, "{HELP}")?;
             Ok(0)

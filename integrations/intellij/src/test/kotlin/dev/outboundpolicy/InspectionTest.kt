@@ -1,0 +1,61 @@
+package dev.outboundpolicy
+
+import com.intellij.openapi.actionSystem.ActionManager
+import com.intellij.testFramework.fixtures.BasePlatformTestCase
+
+class InspectionTest : BasePlatformTestCase() {
+    private fun resource(name: String) = checkNotNull(javaClass.getResourceAsStream(name))
+        .bufferedReader().use { it.readText() }
+
+    fun testPolicyCompletionAndErrorPosition() {
+        myFixture.configureByText(POLICY, """{"mode":"<caret>"}""")
+        val variants = myFixture.completeBasic().map { it.lookupString }
+        assertTrue(variants.containsAll(listOf("discovery", "report_only", "enforce")))
+        myFixture.finishLookup('\n')
+        myFixture.enableInspections(PolicyInspection())
+        val bad = resource("fixtures/billing.json").replace("https://notify.example", "*")
+        myFixture.configureByText(POLICY, bad)
+        val error = myFixture.doHighlighting().single { it.description?.contains("invalid_rule") == true }
+        assertEquals(bad.indexOf('{', 1), error.startOffset)
+        assertFalse(error.description.contains("invoice-notification"))
+    }
+
+    fun testRequests() {
+        myFixture.addFileToProject(POLICY, resource("fixtures/billing.json"))
+        myFixture.enableInspections(JavaRequestInspection())
+        val source = """
+            // outbound-policy-client: billing
+            class Demo {
+              void example(String url) {
+                java.net.http.HttpRequest.newBuilder(java.net.URI.create("https://notify.example/v1/invoices")).POST(body).build();
+                java.net.http.HttpRequest.newBuilder(java.net.URI.create("https://notify.example/v1/secret")).GET().build();
+                java.net.http.HttpRequest.newBuilder(java.net.URI.create(url)).GET().build();
+                sdk.fetch(url);
+              }
+            }
+        """.trimIndent()
+        myFixture.configureByText("Demo.java", source)
+        val issues = myFixture.doHighlighting().filter { it.description?.startsWith("Outbound Policy") == true }
+        assertEquals(4, issues.size)
+        assertTrue(issues.none { it.description.contains("secret") })
+        assertEquals(source.indexOf("\"https"), issues.single { it.description.contains("explicit_allow · invoice-notification") }.startOffset)
+        assertEquals(source.lastIndexOf("\"https"), issues.single { it.description.contains("DENY candidate · no_match") }.startOffset)
+        assertEquals(2, issues.count { it.description.contains("UNKNOWN") })
+    }
+
+    fun testReview() {
+        assertTrue(ActionManager.getInstance().getAction("OutboundPolicy.Review") is ReviewAction)
+        fun period(i: Int) = Period(resource("/inventory/policy-$i.json"), resource("/inventory/scope-$i.json"),
+            resource("/inventory/events-$i.jsonl"))
+        val old = period(1)
+        val current = period(2)
+        val result = checkNotNull(Bridge.review(current, old))
+        assertTrue(result.contains("新規違反  policy  billing  https://notify.example  POST"))
+        assertTrue(result.contains("未承認・パス要確認"))
+        assertTrue(Bridge.review(current, current)?.contains("比較不能") == true)
+        assertNull(Bridge.review(Period(current.policy, current.scope, "secret"), old))
+        val next = Period(current.policy, scope = current.scope.replace("300", "400").replace("200", "300"),
+            data = current.data.replace("290", "390").replace("270", "370").replace("210", "310"))
+        assertTrue(Bridge.review(next, current)?.contains("継続違反") == true)
+    }
+}

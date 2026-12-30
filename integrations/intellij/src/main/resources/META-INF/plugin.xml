@@ -2,9 +2,14 @@
     <id>dev.outboundpolicy.idea</id>
     <name>Outbound Policy</name>
     <vendor>Outbound Policy</vendor>
-    <description>Checks the local Rust evaluator against two bundled HTTP policy examples without sending requests.</description>
+    <description>Checks outbound policies and Java HTTP request candidates with a local Rust CLI. Reviews saved diagnostics without sending requests.</description>
     <depends>com.intellij.modules.platform</depends>
+    <depends optional="true" config-file="json.xml">com.intellij.modules.json</depends>
+    <depends optional="true" config-file="java.xml">com.intellij.java</depends>
     <actions>
+        <action id="OutboundPolicy.Review" class="dev.outboundpolicy.ReviewAction" text="Outbound Policy: Review Local Reports…">
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+        </action>
         <action id="OutboundPolicy.CheckEvaluator" class="dev.outboundpolicy.CheckEvaluatorAction"
                 text="Outbound Policy: Check Local Evaluator"
                 description="Run the bundled offline compatibility check">
