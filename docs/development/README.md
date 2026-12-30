@@ -26,3 +26,9 @@ cargo test --workspace --locked
 - [競合 OSS 比較](../research/oss-comparison.md) · [実測結果と受け入れ試験](../research/verification.md)
 
 [MIT License](../../LICENSE)。npm への初回公開は互換性と配布手順の検証後に行います。crates.io への公開は未定です。
+
+## 依存関係の更新
+
+[Dependabot](../../.github/dependabot.yml) は Cargo ワークスペースと GitHub Actions を毎週月曜 09:00（日本時間）に確認する。通常のマイナー・パッチ更新をエコシステムごとにまとめ、メジャー更新は個別に確認する。脆弱性アラートとセキュリティ更新は GitHub のリポジトリ設定で別途有効にする。
+
+更新 PR は自動マージしない。変更履歴、Cargo.lock、依存ライセンス、CI の結果を確認する。URL 解析や TLS に影響する変更では、入力例と隔離試験の結果を確認する。npm パッケージや IDE ビルドの導入時に対象を見直す。
