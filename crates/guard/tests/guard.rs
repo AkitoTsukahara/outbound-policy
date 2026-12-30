@@ -149,3 +149,26 @@ fn invalid_or_overbroad_admin_settings_fail_closed() {
         );
     }
 }
+
+#[test]
+fn organization_ranges_require_an_explicit_internal_boundary() {
+    let mut o = org(ORIGIN);
+    let net = "8.0.0.0/24".parse().unwrap();
+    o.exceptions[0].networks = vec![net];
+    assert_eq!(
+        Guard::new(policy("enforce", ORIGIN), o, DIRECT).err(),
+        Some(ConfigInvalid)
+    );
+    let mut o = org(ORIGIN);
+    o.internal.push(net);
+    o.exceptions[0].networks = vec![net];
+    let g = Guard::new(policy("enforce", ORIGIN), o, DIRECT).unwrap();
+    assert_eq!(
+        plan(&g, &["8.0.0.1"], Some(9)).unwrap().exception_id(),
+        Some("service")
+    );
+    assert_eq!(
+        plan(&g, &["8.0.0.1", "8.1.0.1"], Some(9)).err(),
+        Some(AddressForbidden)
+    );
+}

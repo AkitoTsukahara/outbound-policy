@@ -4,10 +4,10 @@
 
 | 段階 | Issue | 成果物と次へ進む条件 |
 | --- | --- | --- |
-| 調査・設計 | #2・#3 | [比較](docs/research/oss-comparison.md)、[仕様](SPEC.md)、[脅威モデル](THREAT_MODEL.md)、[試験表](docs/research/verification.md) を収録。接続試験は未実施 |
+| 調査・設計 | #2・#3 | [比較](docs/research/oss-comparison.md)、[仕様](SPEC.md)、[脅威モデル](THREAT_MODEL.md)、[試験表](docs/research/verification.md) を収録。隔離試験の結果は #6 を参照 |
 | 基盤 | #4 | Cargo workspace、設定・判定・報告の型、開発手順、CI。コア単体をテストできること |
 | 通常評価 | #5 | 入力検証・正規化とルール照合を実装。[テスト](crates/core/tests/evaluate.rs) で U01〜U05 のコア部分と P01〜P04 を通信なしで再現 |
-| 接続ガード | #6 | DNS 全候補、内部例外、リダイレクトを検証。接続試行と HTTP 受信を別々に記録 |
+| 接続ガード | #6 | [接続契約](docs/development/connection-guard.md) と試験用 HTTPS アダプターで全候補・例外・追従停止を検証。製品用の実証は #9 |
 | 導入と運用 | #7・#8 | 3 モードの制御と診断、ローカル棚卸し、未承認の下書き、期間差分を確認 |
 | 実行時 | #9 | reqwest を第一候補に、送信前の peer 照合を含む隔離試験に合格した構成だけを提供 |
 | 利用経路 | #10 | CLI と npm 向け Wasm/JS ライブラリの判定互換性を確認。Node.js・Laravel の実行時連携を検討 |

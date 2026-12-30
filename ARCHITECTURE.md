@@ -7,6 +7,7 @@ Rust の純粋な判定コアを一つに保つ。同じ設定と観測値なら
 | 境界 | 責務 |
 | --- | --- |
 | [outbound-policy-core](crates/core/src/lib.rs) | JSON 設定の検証、URL の正規化、ルール照合と理由コードの生成 |
+| [接続ガード](docs/development/connection-guard.md) | 全候補の分類、内部例外、接続先の選択、peer と送信直前の設定・期限の照合 |
 | 実行時アダプター | 生 URL の取得、DNS、全候補の検査、接続先固定、TLS、送信制御、結果の記録。条件は [D1〜D5](THREAT_MODEL.md#6-設計判断と再検討条件) に従う |
 | 集計・CLI | ローカルの記録を読み、期間差分と未承認の候補を作る。保存と終了コードを担当 |
 | npm | Wasm と JavaScript の API でコアを呼ぶ。Rust と共通の入力例で JSON の結果を照合。実通信への介入は別のランタイム連携で検証 |

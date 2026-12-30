@@ -84,11 +84,16 @@ impl Guard {
         if route != Route::DedicatedDirectHttps {
             return Err(TransportUnsupported);
         }
+        let invalid_host = |s: &String| {
+            !matches!(Host::parse(s), Ok(Host::Domain(ref name)) if name == s
+                && !name.ends_with('.') && !name.contains('*'))
+        };
         if org.environment.trim().is_empty()
             || !org.protected.iter().chain(&org.internal).all(valid_network)
-            || org.protected_hosts.iter().any(|s| {
-                !matches!(Host::parse(s), Ok(Host::Domain(ref name)) if name == s && !name.ends_with('.') && !name.contains('*'))
-            }) { return Err(ConfigInvalid); }
+            || org.protected_hosts.iter().any(invalid_host)
+        {
+            return Err(ConfigInvalid);
+        }
         let mut ids = BTreeSet::new();
         for e in &org.exceptions {
             if [
@@ -105,7 +110,10 @@ impl Guard {
                 || !valid_origin(&e.origin)
                 || e.owner == e.approver
                 || e.networks.is_empty()
-                || !e.networks.iter().all(valid_network)
+                || !e
+                    .networks
+                    .iter()
+                    .all(|net| valid_network(net) && address::internal_subnet(net, &org.internal))
             {
                 return Err(ConfigInvalid);
             }

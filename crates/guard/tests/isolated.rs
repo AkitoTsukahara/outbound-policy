@@ -214,6 +214,16 @@ fn g01_to_g14_one_shot_https() {
     );
     assert_eq!(f.queries.len(), 2);
     assert_eq!(f.attempts.len(), 1);
+    // No listener on the first address. Never fall back to the second.
+    assert_eq!(
+        f.get(&origin, answers(&["8.0.0.2", PUBLIC]), 9, false),
+        Err(ConnectionFailed)
+    );
+    assert_eq!(f.attempts.len(), 2);
+    assert_eq!(
+        f.attempts[1],
+        SocketAddr::new("8.0.0.2".parse().unwrap(), port)
+    );
     f.roundtrip(&private, ok.into(), Ok(200));
     let before = f.attempts.len();
     for (answer, reason) in [

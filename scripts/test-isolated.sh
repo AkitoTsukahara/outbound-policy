@@ -5,7 +5,7 @@ binary=$(cargo test --locked -p outbound-policy-guard --test isolated --no-run -
   jq -er 'select(.reason == "compiler-artifact" and .target.name == "isolated") | .executable')
 sudo unshare --net -- bash -euc '
   ip link set lo up
-  for address in 8.0.0.1 10.1.1.1 10.1.1.2; do
+  for address in 8.0.0.1 8.0.0.2 10.1.1.1 10.1.1.2; do
     ip addr add "$address/32" dev lo
   done
   test -z "$(ip route show default)"

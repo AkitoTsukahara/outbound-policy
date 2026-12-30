@@ -40,6 +40,13 @@ pub(crate) fn contains(nets: &[IpNet], ip: IpAddr) -> bool {
     nets.iter().any(|net| net.contains(&ip))
 }
 
+pub(crate) fn internal_subnet(net: &IpNet, organization: &[IpNet]) -> bool {
+    INTERNAL
+        .iter()
+        .chain(organization)
+        .any(|outer| outer.contains(net))
+}
+
 pub fn classify(ip: IpAddr) -> Scope {
     let ip = ip.to_canonical();
     if contains(&FORBIDDEN, ip) {
