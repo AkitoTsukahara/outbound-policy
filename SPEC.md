@@ -129,3 +129,7 @@ MVP はライブラリで導入から棚卸しまでを一巡できる範囲と�
 - 同じ `&Diagnostics` で複数の送信を並行実行できる。連番表の更新だけをロックし、名前解決、接続、応答待ち、コールバックでは保持しない。記録失敗は共有カウンターに加算する。
 - 集計 v3 は送信済みかつ no_match の同時成立件数を行とメソッドごとに保持する。下書きの生成と再読込で同じ条件を適用する。[移行方法](docs/inventory.md#旧形式の記録)を参照。
 - 単発 Webhook の応答は [プロトコル v1](docs/integrations.md#送信結果の確認) に従う。未知の版や矛盾した結果から送信成否を推定しない。
+
+## npm パッケージと Webhook の版照合
+
+`@outbound-policy/core` は Node.js 22 以降で利用する。オフライン判定用 Wasm を同梱し、Webhook の送信は別置きの同版バイナリに限定する。`outbound-policy-webhook --version` は設定・標準入力を読まずに version、core、protocol_version を JSON で返す。導入時に管理者が版を照合する。[確認手順](docs/development/npm.md)に従い、同じ tgz で ESM・CommonJS と TypeScript を検証する。

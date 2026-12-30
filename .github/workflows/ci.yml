@@ -23,6 +23,11 @@ jobs:
         with:
           node-version: 22
       - run: rustup target add wasm32-unknown-unknown
+      - run: rustup component add rust-docs
+      - name: Prepare TypeScript consumer compiler
+        run: |
+          npm install --prefix "$RUNNER_TEMP/consumer" --ignore-scripts --no-audit --no-fund typescript@5.9.3
+          echo "TSC=$RUNNER_TEMP/consumer/node_modules/.bin/tsc" >> "$GITHUB_ENV"
       - name: Install matching wasm-bindgen CLI
         working-directory: ${{ runner.temp }}
         run: |
@@ -32,6 +37,11 @@ jobs:
           tar -xzf cli.tar.gz "$archive/wasm-bindgen"
           echo "$RUNNER_TEMP/$archive" >> "$GITHUB_PATH"
       - run: scripts/test-node.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verify the same archive on Node 24
+        run: scripts/test-node.sh target/npm/*.tgz
       - run: scripts/benchmark.sh
   intellij:
     runs-on: ubuntu-latest

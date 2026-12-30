@@ -6,6 +6,7 @@
 
 ```sh
 rustup target add wasm32-unknown-unknown
+rustup component add rust-docs
 cargo install wasm-bindgen-cli --version 0.2.131 --locked
 scripts/build-node.sh
 mkdir -p target/npm
@@ -31,9 +32,20 @@ try {
 
 設定は重複キーを検出できるように元の JSON 文字列で渡します。複数回の判定に同じインスタンスを使えます。[CLI と同じ入力](cli.md) を使い、Wasm で通常ルールを評価します。DNS 解決、実際の接続先の検査、fetch の捕捉は行いません。
 
+この例の設定は観測用の `report_only` です。オフラインの `evaluate` はどのモードでも送信しません。[遮断用の設定](../examples/billing-enforce.json) を専用クライアントで使うと、許可されない GET は名前解決前に停止します。観測モードを使える Rust クライアントでは、同じ GET もガードを通れば送信されます。
+
 ## 固定宛先への JSON Webhook
 
 Node.js または PHP 8 以降の Unix 環境で、管理者が直結を承認した場合に使えます。Rust バイナリは別途 `cargo build --release --locked -p outbound-policy-webhook` で作成します。PHP は [Webhook.php](../integrations/php/Webhook.php) をアプリに配置し、proc_open を利用できる環境で実行します。
+
+実行ファイルは npm パッケージに含まれません。tgz と同じソースコミットからビルドし、送信前に次のコマンドで照合してください。
+
+```sh
+target/release/outbound-policy-webhook --version
+# {"core":"0.1.0","protocol_version":1,"version":"0.1.0"}
+```
+
+`version` と `core` が導入した npm の版に一致し、`protocol_version` が 1 であることを確認します。一致しない場合は送信を開始しないでください。版の表示は発行者の証明には使えません。
 
 **postJson を呼ぶと送信を試みます。** 次の例はビルド元の絶対パスを指定し、[ループバック宛てのプロファイル](../fixtures/webhook.json) と [enforce 設定](../fixtures/webhook-policy.json) で遮断を確認します。
 

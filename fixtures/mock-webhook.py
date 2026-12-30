@@ -8,7 +8,7 @@ from pathlib import Path
 
 case = Path(sys.argv[2]).name
 if case == "stall":
-    time.sleep(10)
+    time.sleep(30)
 elif case == "partial":
     print('{"protocol_version":')
 elif case == "overflow":
@@ -16,7 +16,7 @@ elif case == "overflow":
 elif case == "hang":
     print('{"protocol_version":1,"status":200,"error":null}', flush=True)
     os.close(1)
-    time.sleep(10)
+    time.sleep(30)
 else:
     cases = json.loads(Path(__file__).with_name("webhook-replies.json").read_text())
     code, reply, _ = cases[int(case)]
