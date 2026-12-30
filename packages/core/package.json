@@ -1,0 +1,33 @@
+{
+  "name": "@outbound-policy/core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Offline outbound HTTP policy evaluation with a shared Rust/Wasm core",
+  "license": "MIT",
+  "type": "commonjs",
+  "main": "./index.js",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
+    "./webhook": {
+      "types": "./webhook.d.ts",
+      "default": "./webhook.js"
+    }
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "dist/bindings.js",
+    "dist/bindings_bg.wasm",
+    "dist/LICENSE",
+    "NOTICES.txt",
+    "webhook.js",
+    "webhook.d.ts"
+  ],
+  "engines": {
+    "node": ">=22"
+  }
+}

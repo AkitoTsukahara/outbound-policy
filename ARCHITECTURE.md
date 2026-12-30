@@ -11,7 +11,7 @@ Rust の純粋な判定コアを一つに保つ。同じ設定と観測値なら
 | [outbound-policy-https](crates/https/src/lib.rs) | 生 URL の取得、DNS、全候補の検査、接続先固定、TLS、送信制御、結果の記録。条件は [D1〜D5](THREAT_MODEL.md#6-設計判断と再検討条件) に従う |
 | [outbound-policy-inventory](crates/inventory/src/lib.rs) | ローカルの記録を集計し、期間差分と未承認の候補を作る。診断コールバックと保存済み JSONL を同じ処理に渡す |
 | CLI | ファイルの入出力と終了コードを担当 |
-| npm | Wasm と JavaScript の API でコアを呼ぶ。Rust と共通の入力例で JSON の結果を照合。実通信への介入は別のランタイム連携で検証 |
+| npm | Wasm と JavaScript の API でコアを呼ぶ。Rust と共通の入力例で JSON の結果を照合。[Node.js・PHP の専用アダプター](docs/development/bindings.md) は別プロセスで Rust の HTTPS クライアントを使用 |
 | IntelliJ Platform | Kotlin/JVM で設定編集、静的解析、診断閲覧を提供。JNI、Wasm、別プロセスの比較は #11。動的 URL や読み込み失敗は UNKNOWN として扱う |
 
 ## JSON v1 と API の境界

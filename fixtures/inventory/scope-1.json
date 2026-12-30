@@ -1,0 +1,19 @@
+{
+  "window": {
+    "environment": "test",
+    "workload": "invoices",
+    "clients": [
+      "billing"
+    ],
+    "start": 100,
+    "end": 200,
+    "sampling_percent": 100,
+    "dropped": 0,
+    "alias_scope": null
+  },
+  "approved_origins": [
+    "https://notify.example",
+    "https://old.example",
+    "https://new.example"
+  ]
+}

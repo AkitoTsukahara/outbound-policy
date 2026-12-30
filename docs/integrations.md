@@ -1,0 +1,67 @@
+# Node.js と PHP で使う
+
+## Node.js 22 以降でオフライン判定する
+
+現在はソースからインストールできます。Rust stable、Node.js と npm を用意し、リポジトリのルートで実行します。初回のツール・依存関係取得にはネットワークを使います。
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version 0.2.131 --locked
+scripts/build-node.sh
+mkdir -p target/npm
+(cd packages/core && npm pack --offline --ignore-scripts --pack-destination ../../target/npm)
+```
+
+利用するアプリで `npm install --offline --ignore-scripts --no-audit /path/to/outbound-policy/target/npm/outbound-policy-core-0.1.0.tgz` を実行します。[請求通知の設定](../examples/billing.json) をアプリに置き、次のコードを .mjs で実行します。
+
+```js
+import { readFileSync } from 'node:fs';
+import { Policy } from '@outbound-policy/core';
+
+const policy = new Policy(readFileSync('billing.json', 'utf8'));
+try {
+  const result = policy.evaluate({
+    client: 'billing', method: 'POST', raw_url: 'https://notify.example/v1/invoices'
+  });
+  console.log(result.verdict, result.reason); // allow explicit_allow
+} finally {
+  policy.close();
+}
+```
+
+設定は重複キーを検出できるように元の JSON 文字列で渡します。複数回の判定に同じインスタンスを使えます。[CLI と同じ入力](cli.md) を使い、Wasm で通常ルールを評価します。DNS 解決、実際の接続先の検査、fetch の捕捉は行いません。
+
+## 固定宛先への JSON Webhook
+
+Node.js または PHP 8 以降の Unix 環境で、管理者が直結を承認した場合に使えます。Rust バイナリは別途 `cargo build --release --locked -p outbound-policy-webhook` で作成します。PHP は [Webhook.php](../integrations/php/Webhook.php) をアプリに配置し、proc_open を利用できる環境で実行します。
+
+**postJson を呼ぶと送信を試みます。** 次の例はビルド元の絶対パスを指定し、[ループバック宛てのプロファイル](../fixtures/webhook.json) と [enforce 設定](../fixtures/webhook-policy.json) で遮断を確認します。
+
+```js
+import { postJson } from '@outbound-policy/core/webhook';
+const root = '/path/to/outbound-policy';
+const result = await postJson({
+  binary: root + '/target/release/outbound-policy-webhook',
+  profile: root + '/fixtures/webhook.json',
+  policy: root + '/fixtures/webhook-policy.json'
+}, { invoice: 42 });
+console.log(result.error); // address_forbidden
+```
+
+```php
+<?php
+$root = '/path/to/outbound-policy';
+require $root . '/integrations/php/Webhook.php';
+$hook = new OutboundPolicy\Webhook(
+    $root . '/target/release/outbound-policy-webhook',
+    $root . '/fixtures/webhook.json',
+    $root . '/fixtures/webhook-policy.json'
+);
+$result = $hook->postJson(['invoice' => 42]);
+echo $result['error']; // address_forbidden
+```
+
+- 本番では管理者が実行ファイル、設定、プロファイルを保護し、絶対パスを固定します。Laravel ではこのクラスをサービスとして登録できます。リクエストからファイル名や宛先を選ばせないでください。
+- プロファイルで client、固定 HTTPS URL、環境名、信頼する DNS の IP とポート、保護ホスト名と保護・内部 CIDR を指定します。直結を許可できる場合だけ direct を true にします。内部例外、proxy、自動リダイレクト、再試行、任意ヘッダー、認証情報の付与には対応しません。
+- 呼び出しごとに子プロセスを起動し、標準入力経由で最大 1 MiB の JSON を渡します。接続処理は [Rust クライアントの制限](../README.md#対応範囲とコスト) に従い、タイムアウト設定は 10 秒です。PHP は同期実行です。
+- error と HTTP status を両方確認してください。3xx や 5xx も応答として返し、応答本文を破棄します。event と audit_error は診断用です。子プロセス異常などで送達不明の場合や記録失敗時は自動再送しないでください。既存の fetch、Guzzle、Laravel HTTP Client、SDK の通信は制御されません。

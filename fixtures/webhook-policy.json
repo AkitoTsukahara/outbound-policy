@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "policy_version": "billing-01",
+  "mode": "enforce",
+  "rules": [
+    {"id":"demo","client":"billing","origin":"https://127.0.0.1","methods":["POST"],"effect":"allow"}
+  ]
+}

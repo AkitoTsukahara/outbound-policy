@@ -10,7 +10,7 @@ use outbound_policy_core::{
     valid_id,
 };
 use outbound_policy_guard::{Scope, classify};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::{
     borrow::Borrow,
     collections::{BTreeMap, BTreeSet},
@@ -19,7 +19,8 @@ use url::{Host, Url};
 
 /// Trusted observation metadata, independent of the event stream.
 /// Times are Unix seconds in the half-open interval [start, end).
-#[derive(Clone, Serialize)]
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Window {
     pub environment: String,
     pub workload: String,
@@ -417,6 +418,12 @@ impl<'a> Collector<'a> {
 }
 
 impl Inventory {
+    pub fn mode(&self) -> Mode {
+        self.mode
+    }
+    pub fn policy_version(&self) -> &str {
+        &self.policy_version
+    }
     pub fn rows(&self) -> &[Row] {
         &self.rows
     }
