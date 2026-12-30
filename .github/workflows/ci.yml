@@ -29,3 +29,15 @@ jobs:
           tar -xzf cli.tar.gz "$archive/wasm-bindgen"
           echo "$RUNNER_TEMP/$archive" >> "$GITHUB_PATH"
       - run: scripts/test-node.sh
+  intellij:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: cargo build --locked -p outbound-policy-cli
+      - working-directory: integrations/intellij
+        run: ./gradlew --no-daemon -PpolicyCli="$GITHUB_WORKSPACE/target/debug/outbound-policy" test buildPlugin

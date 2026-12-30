@@ -45,6 +45,9 @@ fn validation_and_offline_verdicts() {
     );
     let inputs = include_str!("../../../fixtures/observations.jsonl");
     let decisions = run(&["evaluate", POLICY, "-"], inputs, 1);
+    let expected: Value =
+        serde_json::from_str(include_str!("../../../fixtures/billing-decisions.json")).unwrap();
+    assert_eq!(decisions, expected);
     assert_eq!(decisions[0]["verdict"], "allow");
     assert_eq!(decisions[1]["reason"], "no_match");
     run(&["evaluate", POLICY, "-"], &format!("{inputs}secret"), 2);

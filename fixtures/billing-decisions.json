@@ -1,0 +1,1 @@
+[{"verdict":"allow","reason":"explicit_allow","rule_ids":["invoice-notification"]},{"verdict":"deny","reason":"no_match","rule_ids":[]}]
