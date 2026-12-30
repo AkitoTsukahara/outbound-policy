@@ -13,7 +13,8 @@
 | Rust コア | `Policy` と `RequestObservation` から `Decision` と `ReasonCode` を返す | 同じ入力なら同じ結果。時刻と解決結果も入力で受ける。DNS・HTTP・ファイル・IDE に依存しない |
 | 実行時アダプター | 呼び出しを捕捉し、解決・接続・送信を管理 | Tokio・rustls・Hyper を使う HTTPS 直結の専用クライアント。送信前に peer を照合する |
 | ローカル集計 | マスク済みイベントを集約し、差分と候補を出力 | 利用者の設定を自動で更新しない。外部テレメトリは既定で無効 |
-| CLI・Wasm/JS・IntelliJ | 設定の検証、記録の表示・解析 | 後続で提供。静的評価だけでは接続先の安全性を判断できない |
+| [CLI](docs/cli.md) | validate、evaluate、audit、inventory、diff、draft と JSON 出力 | ネットワークなし。保存済み診断と再評価用の生入力を分離。CI では違反を 1、入力エラーを 2、I/O エラーを 3、未確定を 4 で返す |
+| [Node.js・PHP](docs/integrations.md) | Node.js の Wasm 評価と、両言語の明示的な固定宛先 JSON POST | 通常判定は Rust と共通。実際の送信は別プロセスの専用 HTTPS クライアントで enforce のみ。既存通信は捕捉しない |
 
 保護範囲は対応アダプターを通過するリクエストだけ。直接生成したクライアント、独自通信を行う SDK、生 socket、別プロセスは対象外。強制範囲を広げるには実行環境側の出口制御を併用する。
 
@@ -109,6 +110,7 @@
 | MVP 基盤 [#4](https://github.com/AkitoTsukahara/outbound-policy/issues/4)・[#5](https://github.com/AkitoTsukahara/outbound-policy/issues/5) | 純粋な Rust コア、設定検証、完全一致と IP/CIDR、判定理由 | 通信なしの共通 fixture で再現可能。実装前にライセンスと公開方針を決定 |
 | MVP 実行時 [#6](https://github.com/AkitoTsukahara/outbound-policy/issues/6)・[#9](https://github.com/AkitoTsukahara/outbound-policy/issues/9) | 1 種の検証済みアダプター、HTTPS 直結、接続ごとの IP 固定、リダイレクト自動追従なし、限定的な内部例外 | 隔離環境で拒否先への接続ゼロ、許可先・TLS 名・送信内容の一致を記録。制御できない経路は非対応 |
 | MVP 運用 [#7](https://github.com/AkitoTsukahara/outbound-policy/issues/7)・[#8](https://github.com/AkitoTsukahara/outbound-policy/issues/8) | 3 モード、機密除去、ローカル集計、レビュー用候補、2 期間の差分 | 同一 fixture でモード別の送信数・通知数・出力を照合。候補の自動反映ゼロ |
-| 後続 [#10](https://github.com/AkitoTsukahara/outbound-policy/issues/10)・[#11](https://github.com/AkitoTsukahara/outbound-policy/issues/11)・[#13](https://github.com/AkitoTsukahara/outbound-policy/issues/13)・[#12](https://github.com/AkitoTsukahara/outbound-policy/issues/12) | CLI、npm 向け Wasm/JS ライブラリ、Laravel 連携の検討、IntelliJ プラグイン、配布・性能検証 | コアとの判定互換性、対象範囲の表示、回帰テストと公開手順 |
+| [#10](https://github.com/AkitoTsukahara/outbound-policy/issues/10) | CLI、Wasm/JS、Node.js・PHP Webhook | 同じ入力での判定一致、配布物の導入、送信前の遮断 |
+| 後続 [#11](https://github.com/AkitoTsukahara/outbound-policy/issues/11)・[#13](https://github.com/AkitoTsukahara/outbound-policy/issues/13)・[#12](https://github.com/AkitoTsukahara/outbound-policy/issues/12) | IntelliJ プラグイン、配布・性能検証 | コアとの判定互換性、対象範囲の表示、回帰テストと公開手順 |
 
-MVP はライブラリで導入から棚卸しまでを一巡できる範囲とする。親 Issue の完了にはさらに CLI・IDE・配布等が必要。平文 HTTP の本番利用、自動追従、proxy、接続共有、HTTP/2・3、ワイルドカードは個別に安全条件を検証してから拡張する。HTTP の Origin 判定はコアで扱い、本番ガードでは拒否する。
+MVP はライブラリで導入から棚卸しまでを一巡できる範囲とする。親 Issue の完了にはさらに IDE・配布等が必要。平文 HTTP の本番利用、自動追従、proxy、接続共有、HTTP/2・3、ワイルドカードは個別に安全条件を検証してから拡張する。HTTP の Origin 判定はコアで扱い、本番ガードでは拒否する。

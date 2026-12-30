@@ -12,3 +12,20 @@ jobs:
       - run: cargo +stable clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo +stable test --workspace --locked
       - run: scripts/test-isolated.sh
+  bindings:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: rustup target add wasm32-unknown-unknown
+      - name: Install matching wasm-bindgen CLI
+        working-directory: ${{ runner.temp }}
+        run: |
+          archive=wasm-bindgen-0.2.131-x86_64-unknown-linux-musl
+          curl -fsSL "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.131/$archive.tar.gz" -o cli.tar.gz
+          echo "98086fb6ceb07d67906c476c7d1ea86fa1a0c6b8ccf5d1023acdaf7088fec862  cli.tar.gz" | sha256sum -c -
+          tar -xzf cli.tar.gz "$archive/wasm-bindgen"
+          echo "$RUNNER_TEMP/$archive" >> "$GITHUB_PATH"
+      - run: scripts/test-node.sh

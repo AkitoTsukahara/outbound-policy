@@ -5,6 +5,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use std::{collections::BTreeSet, net::IpAddr};
 
 mod evaluate;
+pub mod offline;
 pub mod report;
 mod target;
 pub use evaluate::CompiledPolicy;

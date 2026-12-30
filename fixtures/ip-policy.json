@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "policy_version": "ip-test",
+  "mode": "enforce",
+  "rules": [
+    {"id":"public","effect":"allow","client":"billing","origin":"https://notify.example","methods":["POST"],"ips":["192.0.2.0/24"]},
+    {"id":"denied","effect":"deny","client":"billing","origin":"https://notify.example","methods":["POST"],"ips":["2001:db8::/32"]}
+  ]
+}

@@ -1,0 +1,2 @@
+{"client":"billing","method":"POST","raw_url":"https://notify.example/v1/invoices"}
+{"client":"billing","method":"GET","raw_url":"https://notify.example/v1/invoices"}

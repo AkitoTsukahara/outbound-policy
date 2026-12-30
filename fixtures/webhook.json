@@ -1,0 +1,10 @@
+{
+  "client": "billing",
+  "url": "https://127.0.0.1/v1/invoices",
+  "direct": true,
+  "resolver": "127.0.0.1:53",
+  "environment": "test",
+  "protected_hosts": [],
+  "protected": [],
+  "internal": []
+}

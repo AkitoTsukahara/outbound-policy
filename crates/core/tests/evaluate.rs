@@ -26,17 +26,10 @@ const URL: &str = "https://api.example.com/v1";
 
 #[test]
 fn u01_to_u05_url_cases() {
-    let mut rules = vec![rule("api")];
-    for (id, origin) in [
-        ("idn", "https://xn--bcher-kva.example"),
-        ("v6", "https://[2001:db8::1]"),
-        ("plain", "http://plain.example"),
-    ] {
-        let mut r = rule(id);
-        r["origin"] = json!(origin);
-        rules.push(r);
-    }
-    let policy = compile(json!(rules)).unwrap();
+    let policy = Policy::parse_schema(include_str!("../../../fixtures/url-policy.json"))
+        .unwrap()
+        .compile()
+        .unwrap();
     let cases: Vec<(String, String)> =
         serde_json::from_str(include_str!("../../../fixtures/urls.json")).unwrap();
     for (index, (url, reason)) in cases.iter().enumerate() {

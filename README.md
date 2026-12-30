@@ -26,6 +26,18 @@
 
 この[設定例](examples/billing.json)では、同じホストでも `GET /v1/invoices` や `POST /v1/invoices/` は一致しません。パスを省略すると、すべてのパスが対象になります。
 
+## CLI や Node.js で試す
+
+Rust stable を用意し、リポジトリのルートで次のコマンドを実行すると、設定例を検証できます。
+
+```sh
+cargo run --locked -p outbound-policy-cli -- --json validate examples/billing.json
+```
+
+[CLI ガイド](docs/cli.md) では、送信せずに判定を試す方法や、保存したイベントから差分とルール候補を確認する方法を紹介します。
+
+[Node.js と PHP の利用ガイド](docs/integrations.md) には、Node.js での Wasm 判定と、両言語から専用の Rust クライアントで JSON Webhook を送る例があります。既存の fetch や Guzzle の通信には影響しません。
+
 ## Rust で試す
 
 Rust stable を用意し、このリポジトリのルートで次のコマンドを実行してください。[サンプル](crates/core/examples/billing.rs) は上の設定で 2 件のリクエストを評価します。評価時に DNS 問い合わせや HTTP 送信は行いません。
