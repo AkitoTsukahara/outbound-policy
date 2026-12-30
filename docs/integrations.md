@@ -2,7 +2,7 @@
 
 ## Node.js 22 以降でオフライン判定する
 
-現在はソースからインストールできます。Rust stable、Node.js と npm を用意し、リポジトリのルートで実行します。初回のツール・依存関係取得にはネットワークを使います。
+現在はソースからインストールできます。Rust stable、Python 3.9 以降、Node.js と npm を用意し、リポジトリのルートで実行します。初回のツール・依存関係取得にはネットワークを使います。
 
 ```sh
 rustup target add wasm32-unknown-unknown

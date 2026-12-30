@@ -1,0 +1,40 @@
+{
+  "policy": {
+    "schema_version": 1,
+    "policy_version": "release-1",
+    "mode": "enforce",
+    "rules": [
+      {"id":"notify","effect":"allow","client":"app","origin":"https://api.example","path":"/notify","methods":["POST"]},
+      {"id":"stop","effect":"deny","client":"app","origin":"https://api.example","path":"/notify","methods":["POST"],"ips":["2001:db8::/32"]},
+      {"id":"lookup","effect":"allow","client":"app","origin":"https://api.example","methods":["GET"],"ips":["192.0.2.0/24"]}
+    ]
+  },
+  "observations": [
+    {"client":"app","method":"POST","raw_url":"https://api.example/notify"},
+    {"client":"app","method":"POST","raw_url":"HTTPS://API.EXAMPLE:443/notify?key=marker","resolution":{"complete":["192.0.2.1"]}},
+    {"client":"app","method":"POST","raw_url":"https://api.example/notify","resolution":{"complete":["192.0.2.1","2001:db8::1"]}},
+    {"client":"app","method":"POST","raw_url":"https://api.example/notify/"},
+    {"client":"other","method":"POST","raw_url":"https://api.example/notify"},
+    {"client":"app","method":"GET","raw_url":"https://api.example","resolution":{"complete":["192.0.2.0","192.0.2.255"]}},
+    {"client":"app","method":"GET","raw_url":"https://api.example","resolution":{"complete":["192.0.2.255","192.0.3.0"]}},
+    {"client":"app","method":"GET","raw_url":"https://api.example","resolution":"incomplete"},
+    {"client":"app","method":"GET","raw_url":"https://marker@api.example"},
+    {"client":"app","method":"GET","raw_url":"https://api.example/%2e%2e/marker"},
+    {"client":"app","method":"GET","raw_url":"https://api.example:8443"},
+    {"client":"app","method":"GET","raw_url":"https://127.0.0.1","resolution":{"complete":["192.0.2.1"]}}
+  ],
+  "decisions": [
+    {"verdict":"pending","reason":"needs_resolution","rule_ids":[]},
+    {"verdict":"allow","reason":"explicit_allow","rule_ids":["notify"]},
+    {"verdict":"deny","reason":"explicit_deny","rule_ids":["stop"]},
+    {"verdict":"deny","reason":"no_match","rule_ids":[]},
+    {"verdict":"deny","reason":"no_match","rule_ids":[]},
+    {"verdict":"allow","reason":"explicit_allow","rule_ids":["lookup"]},
+    {"verdict":"deny","reason":"no_match","rule_ids":[]},
+    {"verdict":"invalid","reason":"dns_incomplete","rule_ids":[]},
+    {"verdict":"invalid","reason":"invalid_url","rule_ids":[]},
+    {"verdict":"invalid","reason":"invalid_url","rule_ids":[]},
+    {"verdict":"deny","reason":"no_match","rule_ids":[]},
+    {"verdict":"invalid","reason":"parser_mismatch","rule_ids":[]}
+  ]
+}

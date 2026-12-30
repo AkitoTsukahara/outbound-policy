@@ -4,6 +4,8 @@
 use serde::{Deserialize, Deserializer, Serialize};
 use std::{collections::BTreeSet, net::IpAddr};
 
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
 mod evaluate;
 pub mod offline;
 pub mod report;

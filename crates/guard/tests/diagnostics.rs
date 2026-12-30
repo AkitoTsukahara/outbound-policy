@@ -204,3 +204,28 @@ fn mode_changes_enforcement_only_and_never_disables_guard() {
         assert_eq!(blocked["policy_decision"]["verdict"], "allow");
     }
 }
+
+#[test]
+fn release_guard_contract_is_independent_of_policy_mode() {
+    let cases: Vec<Value> =
+        serde_json::from_str(include_str!("../../../fixtures/guard-regression.json")).unwrap();
+    for mode in ["discovery", "report_only", "enforce"] {
+        let mut diagnostics = Diagnostics::default();
+        let guard = guard(mode);
+        for case in &cases {
+            let report = collect(
+                &mut diagnostics,
+                &guard,
+                req("https://api.example/marker?token=marker"),
+                case["ip"].as_str().unwrap(),
+            );
+            assert_eq!(report["policy_decision"]["verdict"], "allow");
+            assert_eq!(report["action"], case["action"]);
+            assert_eq!(report["outcome"], case["outcome"]);
+            assert!(!report.to_string().contains("api.example"));
+            if case["action"] == "block" {
+                assert_eq!(report["guard_decision"]["block"], "address_forbidden");
+            }
+        }
+    }
+}

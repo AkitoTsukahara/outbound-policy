@@ -1,4 +1,4 @@
-name: Rust
+name: Release checks
 on: [push, pull_request]
 permissions:
   contents: read
@@ -8,10 +8,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
+      - run: python3 scripts/release.py
       - run: cargo +stable fmt --all --check
       - run: cargo +stable clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo +stable test --workspace --locked
+      - run: python3 scripts/release.py native
       - run: scripts/test-isolated.sh
+      - run: MUTATION_ROUNDS=100000 cargo +stable test --locked --release -p outbound-policy-core --test mutation -- --nocapture
   bindings:
     runs-on: ubuntu-latest
     steps:
@@ -29,6 +32,7 @@ jobs:
           tar -xzf cli.tar.gz "$archive/wasm-bindgen"
           echo "$RUNNER_TEMP/$archive" >> "$GITHUB_PATH"
       - run: scripts/test-node.sh
+      - run: scripts/benchmark.sh
   intellij:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -41,3 +45,4 @@ jobs:
       - run: cargo build --locked -p outbound-policy-cli
       - working-directory: integrations/intellij
         run: ./gradlew --no-daemon -PpolicyCli="$GITHUB_WORKSPACE/target/debug/outbound-policy" test buildPlugin
+      - run: python3 scripts/release.py ide

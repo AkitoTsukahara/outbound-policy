@@ -52,3 +52,15 @@ assert.ok(!JSON.stringify(reply).includes('secret'));
 assert.equal((await postJson({...config, policy:root+'/examples/billing.json'}, {})).error, 'config_invalid');
 await assert.rejects(postJson(config, undefined), /invalid_body/);
 await assert.rejects(postJson({...config,binary:'relative'}, {}), /invalid_paths/);
+
+const contract = JSON.parse(read('fixtures/conformance.json'));
+for (const mode of ['discovery', 'report_only', 'enforce']) {
+  const candidate = new Policy(JSON.stringify({...contract.policy, mode}));
+  try {
+    const decisions = contract.observations.map(o => candidate.evaluate(o));
+    assert.deepEqual(decisions, contract.decisions);
+    assert.ok(!JSON.stringify(decisions).includes('marker'));
+  } finally {
+    candidate.close();
+  }
+}

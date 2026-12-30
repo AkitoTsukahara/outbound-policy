@@ -5,6 +5,7 @@ Rust stable でリポジトリのルートからビルドします。ビルド�
 ```sh
 cargo build --locked -p outbound-policy-cli
 op=./target/debug/outbound-policy
+"$op" --json --version
 "$op" validate examples/billing.json
 "$op" --json evaluate examples/billing.json fixtures/observations.jsonl
 ```
