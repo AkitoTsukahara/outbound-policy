@@ -26,8 +26,23 @@
 
 この[設定例](examples/billing.json)では、同じホストでも `GET /v1/invoices` や `POST /v1/invoices/` は一致しません。パスを省略すると、すべてのパスが対象になります。
 
-## 利用できる機能
+## Rust で試す
 
-開発版の Rust コアでは、JSON の構造を `Policy::parse_schema` で検証できます。ルールの評価と HTTP 通信の遮断にはまだ対応していません。npm パッケージと IntelliJ プラグインは未公開です。
+Rust stable を用意し、このリポジトリのルートで次のコマンドを実行してください。[サンプル](crates/core/examples/billing.rs) は上の設定で 2 件のリクエストを評価します。評価時に DNS 問い合わせや HTTP 送信は行いません。
+
+```sh
+cargo run --locked -p outbound-policy-core --example billing
+```
+
+```text
+POST  Allow  ExplicitAllow
+GET  Deny  NoMatch
+```
+
+## 判定結果の読み方
+
+`Policy::parse_schema(json)?.compile()?` で設定を検証し、`evaluate` にリクエストを渡します。明示的な拒否を優先し、一致するルールがなければ拒否します。IP 条件の判定に名前解決が必要な場合は `Pending`、入力が不正な場合は `Invalid` を返します。どちらも許可として扱わないでください。
+
+現在利用できるのは Rust のオフライン判定です。**このライブラリ単体では HTTP 通信を遮断しません。** 上の例の `report_only` は違反を検出するためのモードで、実行時に違反を遮断するには対応アダプターと `enforce` が必要です。実行時アダプター、npm パッケージ、IntelliJ プラグインは未公開です。
 
 [ポリシーの仕様](SPEC.md) · [保護範囲と制限](THREAT_MODEL.md) · [MIT License](LICENSE)

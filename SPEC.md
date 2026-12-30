@@ -28,6 +28,14 @@
 - IP 制約は Origin に追加する条件。名前解決前は `needs_resolution`。解決後、allow は全候補が同じルールの許可範囲内にあるときだけ一致し、deny はいずれかが対象なら一致する。IP を指定しなくても接続ガードは有効。
 - 明示 deny が allow に優先し、一致なしは `deny / no_match`。同じ効果で複数一致した場合は ID 昇順で全件を返す。ルールの並べ替えで結果を変えない。組織の内部接続例外は通常ルールと別に審査する。
 
+### Rust コアの入力形式
+
+- `origin` は `scheme://host[:port]` の形式とし、末尾のスラッシュやクエリを含めない。ルールと観測 URL は同じパーサーで正規化する。観測 URL にパスがなければ `/` とする。
+- `path` には送信時の ASCII パスを指定する。非 ASCII 文字は UTF-8 のパーセント符号化を使う。パーサーが書き換えるパスや、符号化されたドット、区切り、制御文字、パーセント自体は拒否する。
+- `ips` は IP リテラルまたは CIDR の空でない配列。CIDR はネットワークアドレスで指定する。IP 条件では IPv4 射影 IPv6 を IPv4 として扱う。Origin の IPv4 と IPv6 は区別する。
+- 未解決は `Resolution::NotRun`、不完全な取得は `Incomplete`、全候補は `Complete` で渡す。空の結果や不完全な取得は `invalid / dns_incomplete`。IP リテラルでは `NotRun` を使う。
+- `evaluate_with_url` はアダプターが解釈した URL も受け取り、元の入力と正規化後の URL が異なれば `invalid / parser_mismatch` を返す。Host ヘッダーや実際の接続先は実行時に別途検査する。
+
 ### 設定例
 
 請求処理のクライアントから、通知先の HTTPS エンドポイントへ POST する一経路を審査する。以下は [JSON v1](ARCHITECTURE.md) の設定例。

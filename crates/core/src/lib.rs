@@ -4,7 +4,10 @@
 use serde::{Deserialize, Deserializer, Serialize};
 use std::{collections::BTreeSet, net::IpAddr};
 
+mod evaluate;
 pub mod report;
+mod target;
+pub use evaluate::CompiledPolicy;
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -134,6 +137,7 @@ pub enum ReasonCode {
     NoMatch,
     NeedsResolution,
     InvalidUrl,
+    InvalidRequest,
     ParserMismatch,
     DnsIncomplete,
     AddressForbidden,
