@@ -111,6 +111,7 @@
 | MVP 実行時 [#6](https://github.com/AkitoTsukahara/outbound-policy/issues/6)・[#9](https://github.com/AkitoTsukahara/outbound-policy/issues/9) | 1 種の検証済みアダプター、HTTPS 直結、接続ごとの IP 固定、リダイレクト自動追従なし、限定的な内部例外 | 隔離環境で拒否先への接続ゼロ、許可先・TLS 名・送信内容の一致を記録。制御できない経路は非対応 |
 | MVP 運用 [#7](https://github.com/AkitoTsukahara/outbound-policy/issues/7)・[#8](https://github.com/AkitoTsukahara/outbound-policy/issues/8) | 3 モード、機密除去、ローカル集計、レビュー用候補、2 期間の差分 | 同一 fixture でモード別の送信数・通知数・出力を照合。候補の自動反映ゼロ |
 | [#10](https://github.com/AkitoTsukahara/outbound-policy/issues/10) | CLI、Wasm/JS、Node.js・PHP Webhook | 同じ入力での判定一致、配布物の導入、送信前の遮断 |
-| 後続 [#11](https://github.com/AkitoTsukahara/outbound-policy/issues/11)・[#13](https://github.com/AkitoTsukahara/outbound-policy/issues/13)・[#12](https://github.com/AkitoTsukahara/outbound-policy/issues/12) | IntelliJ プラグイン、配布・性能検証 | コアとの判定互換性、対象範囲の表示、回帰テストと公開手順 |
+| [#11](https://github.com/AkitoTsukahara/outbound-policy/issues/11) | [IntelliJ IDEA 2026.1 の手動診断](docs/intellij.md) | 指定済みのローカル CLI で固定例の判定、理由、ルール ID を照合。実行不能、差異、キャンセル時は UNKNOWN。本番通信の制御対象外 |
+| 後続 [#13](https://github.com/AkitoTsukahara/outbound-policy/issues/13)・[#12](https://github.com/AkitoTsukahara/outbound-policy/issues/12) | IntelliJ プラグイン、配布・性能検証 | コアとの判定互換性、対象範囲の表示、回帰テストと公開手順 |
 
 MVP はライブラリで導入から棚卸しまでを一巡できる範囲とする。親 Issue の完了にはさらに IDE・配布等が必要。平文 HTTP の本番利用、自動追従、proxy、接続共有、HTTP/2・3、ワイルドカードは個別に安全条件を検証してから拡張する。HTTP の Origin 判定はコアで扱い、本番ガードでは拒否する。

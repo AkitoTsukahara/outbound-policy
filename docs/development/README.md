@@ -3,7 +3,7 @@
 ## 提供方針
 
 - **npm ライブラリ**として Rust の判定コアを Wasm/JavaScript 経由で提供します。[Node.js・PHP の連携と試験手順](bindings.md) を参照してください。
-- **JetBrains IntelliJ Platform プラグイン**を Kotlin/JVM で開発します。まず IntelliJ IDEA で設定の補完・検証、通信先の静的解析、記録済みレポートの閲覧と差分確認に対応します。
+- **JetBrains IntelliJ Platform プラグイン**を Kotlin/JVM で開発します。[IntelliJ IDEA と Rust CLI の連携・ビルド手順](intellij.md) を参照してください。設定編集、静的解析、レポート閲覧は #13 の対象です。
 - Rust の実行時アダプターは [Hyper の HTTP/1.1 接続 API](connection-guard.md) を使用します。通信制御の対象は検証済みアダプターを通過する要求に限ります。
 
 ## 開発
@@ -29,6 +29,6 @@ cargo test --workspace --locked
 
 ## 依存関係の更新
 
-[Dependabot](../../.github/dependabot.yml) は Cargo ワークスペース、packages/core の npm 依存と GitHub Actions を毎週月曜 09:00（日本時間）に確認する。通常のマイナー・パッチ更新をエコシステムごとにまとめ、メジャー更新は個別に確認する。脆弱性アラートとセキュリティ更新は GitHub のリポジトリ設定で別途有効にする。
+[Dependabot](../../.github/dependabot.yml) は Cargo ワークスペース、packages/core の npm 依存、integrations/intellij の Gradle 依存と GitHub Actions を毎週月曜 09:00（日本時間）に確認する。通常のマイナー・パッチ更新をエコシステムごとにまとめ、メジャー更新は個別に確認する。脆弱性アラートとセキュリティ更新は GitHub のリポジトリ設定で別途有効にする。
 
-更新 PR は自動マージしない。変更履歴、Cargo.lock、依存ライセンス、CI の結果を確認する。URL 解析や TLS に影響する変更では、入力例と隔離試験の結果を確認する。IDE ビルドの導入時に対象を見直す。
+更新 PR は自動マージしない。変更履歴、Cargo.lock、依存ライセンス、CI の結果を確認する。URL 解析や TLS に影響する変更では、入力例と隔離試験の結果を確認する。Gradle 更新時は Wrapper のチェックサムと対象 IDE でのテストを確認する。

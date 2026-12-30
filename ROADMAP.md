@@ -12,7 +12,8 @@
 | 運用 | #8 | [通信先の集計と比較](docs/inventory.md) を実装。固定 JSONL で未承認の下書き、期間差分、比較不能条件を確認 |
 | 実行時 | #9 | [HTTPS クライアント](crates/https/src/lib.rs) を実装。Tokio・rustls・Hyper を用い、公開 API から隔離 DNS・TLS サーバーで検証 |
 | 利用経路 | #10 | CLI と npm 向け Wasm/JS ライブラリの判定互換性を確認。Node.js・PHP は固定宛先への JSON POST に対応 |
-| IDE | #11・#13 | IntelliJ Platform プラグインの連携方式を決め、設定編集と記録済み診断の閲覧を実装 |
+| IDE 基盤 | #11 | [IntelliJ IDEA で CLI を呼び出す](docs/development/intellij.md)。共有例で判定の一致と失敗時の UNKNOWN を確認 |
+| IDE 機能 | #13 | 設定編集、静的解析と記録済み診断の閲覧を実装 |
 | リリース | #12 | 共通回帰試験、性能測定、依存物の帰属・npm 公開と IDE プラグイン配布の手順を確認 |
 
 MVP は #9 まで。#6 で実証できなかった経路を #9 で有効にしない。npm 公開と IDE プラグイン提供を目標とし、crates.io 公開は未定。
