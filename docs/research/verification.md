@@ -164,3 +164,13 @@ for (const input of inputs) {
 | F03 | 同スクリプトから Node.js と PHP で固定ループバック宛てを指定 | enforce で address_forbidden と not_sent。本文マーカーなし。report_only の設定は初期化拒否。外部通信なし |
 
 F03 は送信前の検査。実際の TLS 接続と応答は Rust クライアントの隔離試験が対象。言語連携経由での送達成功や性能は未測定。
+
+## 8. IntelliJ IDEA の評価器確認
+
+[IDE テスト](../../integrations/intellij/src/test/kotlin/dev/outboundpolicy/EvaluatorCheckTest.kt) と Rust CLI のテストで [同じ期待値](../../fixtures/billing-decisions.json) を使用する。
+
+| ID | 手順 | 合格条件 |
+|---|---|---|
+| I01 | IDEA 261 の ActionManager から登録 ID を取得し、Rust CLI で請求通知 2 件を一括評価 | アクションをロードできる。POST の explicit_allow とルール ID、GET の no_match と空のルール ID 一覧が一致 |
+| I02 | CLI 未指定、相対パス、ファイル欠落、出力の一部欠落、異常な終了コードを再現 | すべて UNKNOWN。CLI のエラーや部分的な許可を表示しない |
+| I03 | 応答しないテストプロセスを短い期限と明示的キャンセルで停止 | 待ち続けず UNKNOWN。実際の HTTP 送信なし |

@@ -1,2 +1,6 @@
 /target/
 /packages/core/dist/
+/integrations/intellij/.gradle/
+/integrations/intellij/.intellijPlatform/
+/integrations/intellij/.kotlin/
+/integrations/intellij/build/

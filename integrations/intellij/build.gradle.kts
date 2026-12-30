@@ -1,0 +1,50 @@
+import org.jetbrains.intellij.platform.gradle.TestFrameworkType
+
+plugins {
+    kotlin("jvm") version "2.3.0"
+    id("org.jetbrains.intellij.platform") version "2.20.1"
+}
+
+group = "dev.outboundpolicy"
+version = "0.1.0"
+
+repositories {
+    mavenCentral()
+    intellijPlatform { defaultRepositories() }
+}
+
+dependencies {
+    testImplementation("junit:junit:4.13.2")
+    intellijPlatform {
+        val sdk = providers.gradleProperty("localIdea").orNull
+        if (sdk == null) intellijIdea("2026.1") else local(sdk)
+        testFramework(TestFrameworkType.Platform)
+    }
+}
+
+kotlin { jvmToolchain(21) }
+intellijPlatform {
+    buildSearchableOptions = false
+    pluginConfiguration {
+        ideaVersion {
+            sinceBuild = "261"
+            untilBuild = "261.*"
+        }
+    }
+}
+
+tasks.processResources {
+    from(listOf("../../examples/billing.json", "../../fixtures/observations.jsonl", "../../fixtures/billing-decisions.json")) {
+        into("dev/outboundpolicy/fixtures")
+    }
+}
+
+val cliPath = providers.gradleProperty("policyCli")
+tasks.test {
+    useJUnit()
+    systemProperty("outbound.policy.cli", cliPath.getOrElse(""))
+    outputs.upToDateWhen { false }
+}
+tasks.runIde {
+    systemProperty("outbound.policy.cli", cliPath.getOrElse(""))
+}
