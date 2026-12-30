@@ -47,9 +47,9 @@ for (const input of inputs) {
 
 ## 2. Rust コアの検証と実接続の試験方法
 
-[URL 入力例](../../fixtures/urls.json) と [評価テスト](../../crates/core/tests/evaluate.rs) で U01〜U05 の URL 処理と P01〜P04 を確認した。再現コマンドは `cargo test -p outbound-policy-core --locked`。文書用 IP の allow は通常ルールへの一致だけを示す。Host 上書き、実アダプターとの比較、接続ガード、実送信の試験は未実施。
+[URL 入力例](../../fixtures/urls.json) と [評価テスト](../../crates/core/tests/evaluate.rs) で U01〜U05 の URL 処理と P01〜P04 を確認した。再現コマンドは `cargo test -p outbound-policy-core --locked`。文書用 IP の allow は通常ルールへの一致だけを示す。製品用アダプターの Host 上書きや送信経路の検証は #9 で扱う。
 
-以下は [#5](https://github.com/AkitoTsukahara/outbound-policy/issues/5)〜[#9](https://github.com/AkitoTsukahara/outbound-policy/issues/9) と [#12](https://github.com/AkitoTsukahara/outbound-policy/issues/12) で実行する受け入れ条件。リポジトリに実行対象の実装はまだない。試験 ID は共通 fixture と結果の照合に使う。
+以下は [#5](https://github.com/AkitoTsukahara/outbound-policy/issues/5)〜[#9](https://github.com/AkitoTsukahara/outbound-policy/issues/9) と [#12](https://github.com/AkitoTsukahara/outbound-policy/issues/12) で実行する受け入れ条件。実施済みの範囲は第 4 節に記載する。試験 ID は共通 fixture と結果の照合に使う。
 
 ### 試験環境と観測点
 
@@ -76,6 +76,22 @@ for (const input of inputs) {
 | P04 | IP 条件のある名前に対し、未解決、全件一致、一部不一致、deny 該当候補あり | 順に保留、allow、許可不成立、deny。複数の allow を合成しない |
 
 ## 4. DNS・内部例外・実接続
+
+### #6 の検証範囲
+
+[2026-12-30 の隔離試験](https://github.com/AkitoTsukahara/outbound-policy/actions/runs/52725119079) は Linux の外部経路がないネットワーク名前空間で実行した。設定版は test、モードは Report-only。resolver の応答は固定データで、TCP、rustls による TLS と HTTP/1.1 の送受信には実ソケットを使った。[試験用アダプター](../../crates/guard/tests/isolated.rs) と [依存版・契約](../development/connection-guard.md) を参照。
+
+| 対象 | 実測と判断 |
+| --- | --- |
+| G01・G04・G06 | 公開扱いと承認済み内部の各要求で resolve、connect、accept、HTTP 受信が各 1 回。次回の応答が禁止先に変わると追加接続なし |
+| G02・G03・G07 | 混在、不完全、期限切れは接続試行なし。拒否先の監視ソケットに接続なし |
+| G08・G09 | 注入した peer 不一致と証明書名不一致は各 accept 1 回、HTTP 受信 0 件。正常時は SNI と Host を照合 |
+| G12 | 応答前の切断は HTTP 受信 1 件、delivery_unknown。自動再送なし |
+| G13・G14 | 301、302、303、307、308 の各要求につき resolve、connect、HTTP 受信は各 1 回。明示的な次の要求は新しく審査 |
+
+[通常試験](../../crates/guard/tests/guard.rs) では 3 モード、IPv6、NODATA 相当の空の片系、G05 の境界、G10 の非対応経路、G11 のインスタンス変更・失効を検査する。実 DNS の CNAME・タイムアウト、OS の proxy 設定、認証情報の転送、製品用クライアントの接続共有は未検証。下表は製品用アダプターにも適用する。
+
+### 受け入れ条件
 
 | ID | 条件 | 期待値と確認箇所 |
 | --- | --- | --- |

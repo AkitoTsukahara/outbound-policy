@@ -143,6 +143,8 @@ pub enum ReasonCode {
     AddressForbidden,
     ExceptionExpired,
     TransportUnsupported,
+    PolicyChanged,
+    ConnectionFailed,
     PeerMismatch,
     TlsFailed,
     DeliveryUnknown,
