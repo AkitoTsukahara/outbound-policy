@@ -8,13 +8,13 @@
 
 ## 請求通知の送信先を限定する
 
-たとえば、請求処理を担当する `billing` クライアントから、通知用 API への POST だけを許可するには、次のように設定します。
+専用 HTTPS クライアントで次の設定を使うと、`billing` から請求通知 API への POST だけが通常ルールを通過します。ほかのメソッドは送信前に遮断します。
 
 ```json
 {
   "schema_version": 1,
-  "policy_version": "billing-07",
-  "mode": "report_only",
+  "policy_version": "billing-08",
+  "mode": "enforce",
   "rules": [
     {
       "id": "invoice-notification",
@@ -28,14 +28,14 @@
 }
 ```
 
-この[設定例](examples/billing.json)では、同じホストでも `GET /v1/invoices` や `POST /v1/invoices/` は一致しません。パスを省略すると、すべてのパスが対象になります。
+この[設定例](examples/billing-enforce.json)では、同じホストでも `GET /v1/invoices` や `POST /v1/invoices/` は一致しません。パスを省略すると、すべてのパスが対象になります。
 
 ## CLI や Node.js で試す
 
 Rust stable を用意し、リポジトリのルートで次のコマンドを実行すると、設定例を検証できます。
 
 ```sh
-cargo run --locked -p outbound-policy-cli -- --json validate examples/billing.json
+cargo run --locked -p outbound-policy-cli -- --json validate examples/billing-enforce.json
 ```
 
 [CLI ガイド](docs/cli.md) では、送信せずに判定を試す方法や、保存したイベントから差分とルール候補を確認する方法を紹介します。
@@ -65,7 +65,7 @@ GET  Deny  NoMatch
 
 `Policy::parse_schema(json)?.compile()?` で設定を検証し、`evaluate` にリクエストを渡します。明示的な拒否を優先し、一致するルールがなければ拒否します。IP 条件の判定に名前解決が必要な場合は `Pending`、入力が不正な場合は `Invalid` を返します。どちらも許可として扱わないでください。
 
-通常ルールの違反を実行時に遮断するには、`outbound-policy-https` の専用クライアントを使い、`mode` を `enforce` に変更します。上の例の `report_only` では、接続ガードを通過した違反リクエストも送信されます。
+上の例は `enforce` で遮断します。違反を観測する場合は [report_only の設定例](examples/billing.json) を使えます。**観測用の設定では接続ガードを通過した違反リクエストも送信されます。**
 
 ## Rust アプリで HTTPS 送信を制御する
 

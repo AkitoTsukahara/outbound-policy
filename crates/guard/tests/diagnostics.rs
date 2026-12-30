@@ -62,7 +62,7 @@ fn e01_minimal_report_and_normalized_public_origin() {
     assert_eq!(
         report,
         json!({
-            "schema_version":1,"policy_version":"test","unix_seconds":123,"mode":"report_only",
+            "schema_version":2,"policy_version":"test","unix_seconds":123,"mode":"report_only",
             "client":"app","call_site":"invoice","method":"GET","destination":{"public_origin":API},
             "internal_exception":false,"policy_decision":{"verdict":"allow","reason":"explicit_allow","rule_ids":["one"]},
             "guard_decision":"pass","action":"send","outcome":"sent","notification":"none"
@@ -227,5 +227,61 @@ fn release_guard_contract_is_independent_of_policy_mode() {
                 assert_eq!(report["guard_decision"]["block"], "address_forbidden");
             }
         }
+    }
+}
+
+#[test]
+fn readme_get_is_blocked_before_dns_only_in_enforce() {
+    let shown = include_str!("../../../README.md")
+        .split_once("```json\n")
+        .unwrap()
+        .1
+        .split_once("\n```")
+        .unwrap()
+        .0;
+    assert_eq!(
+        shown,
+        include_str!("../../../examples/billing-enforce.json").trim()
+    );
+    for (source, observe) in [
+        (shown, false),
+        (include_str!("../../../examples/billing.json"), true),
+    ] {
+        let g = Guard::new(
+            Policy::parse_schema(source).unwrap().compile().unwrap(),
+            org("https://notify.example"),
+            Route::DedicatedDirectHttps,
+        )
+        .unwrap();
+        let mut r = req("https://notify.example/v1/invoices");
+        r.client = "billing";
+        let mut resolved = false;
+        let mut sent = false;
+        let mut d = Diagnostics::new(Labels::default()).unwrap();
+        let execution = d.execute(
+            &g,
+            r,
+            |_| {
+                resolved = true;
+                answers(&[PUBLIC])
+            },
+            || Some(9),
+            |plan| {
+                let peer = plan.peer();
+                plan.connected(peer)?.before_send(&g, Some(9))?;
+                sent = true;
+                Ok(())
+            },
+            |report| {
+                assert_eq!(report.policy_decision.reason, NoMatch);
+                assert_eq!(report.notification, Notification::PolicyViolation);
+                Ok::<_, ()>(())
+            },
+        );
+        assert_eq!(
+            execution.result,
+            if observe { Ok(()) } else { Err(NoMatch) }
+        );
+        assert_eq!((resolved, sent), (observe, observe));
     }
 }

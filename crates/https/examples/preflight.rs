@@ -6,15 +6,9 @@ use std::time::Duration;
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<(), ReasonCode> {
-    let policy = Policy::parse_schema(
-        r#"{
-        "schema_version":1, "policy_version":"billing-01", "mode":"enforce",
-        "rules":[{"id":"invoice","effect":"allow","client":"billing",
-            "origin":"https://notify.example","methods":["POST"],"path":"/v1/invoices"}]
-    }"#,
-    )
-    .and_then(Policy::compile)
-    .map_err(|_| ReasonCode::ConfigInvalid)?;
+    let policy = Policy::parse_schema(include_str!("../../../examples/billing-enforce.json"))
+        .and_then(Policy::compile)
+        .map_err(|_| ReasonCode::ConfigInvalid)?;
     let organization = Organization {
         environment: "demo".into(),
         protected_hosts: vec![],

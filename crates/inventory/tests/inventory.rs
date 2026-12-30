@@ -144,7 +144,7 @@ fn e01_untrusted_values_never_reach_output_or_errors() {
         ("policy_version", json!("marker")),
         ("headers", json!("marker")),
         ("unix_seconds", json!(300)),
-        ("schema_version", json!(2)),
+        ("schema_version", json!(3)),
         (
             "policy_decision",
             json!({"verdict":"allow","reason":"explicit_allow","rule_ids":["marker"]}),
@@ -169,7 +169,9 @@ fn e04_only_confirmed_public_discovery_misses_become_drafts() {
     let mut config: Value = serde_json::from_str(P2).unwrap();
     config["rules"][0]["effect"] = json!("deny");
     let p = policy(&config.to_string());
-    let mut c = Collector::new(&p, window(200), origins()).unwrap();
+    let mut scope = window(200);
+    scope.alias_scope = Some("map-0123456789abcdef0123456789abcdef".into());
+    let mut c = Collector::new(&p, scope, origins()).unwrap();
     let mut denied = first();
     denied["destination"] = json!({"public_origin":"https://old.example"});
     denied["policy_decision"] =
@@ -182,7 +184,7 @@ fn e04_only_confirmed_public_discovery_misses_become_drafts() {
     blocked["action"] = json!("block");
     blocked["outcome"] = json!("not_sent");
     blocked["guard_decision"] = json!({"block":"address_forbidden"});
-    blocked["destination"] = json!({"local_alias":"host-1"});
+    blocked["destination"] = json!({"local_alias":"map-0123456789abcdef0123456789abcdef-0123456789abcdef0123456789abcdef"});
     blocked["notification"] = json!("guard_blocked");
     c.record_json(&blocked.to_string()).unwrap();
     let b = c.finish();
@@ -328,7 +330,11 @@ fn client_boundaries_method_deduplication_and_alias_scope() {
     e["destination"] = json!({"local_alias":"host-1"});
     let a = load(P2, &e.to_string(), window(200));
     assert!(a.drafts().is_empty());
-    assert_eq!(a.compare(&a).incomparable, vec![Incompatible::AliasScope]);
+    assert!(a.rows().is_empty() && a.incomplete());
+    assert_eq!(
+        a.compare(&a).incomparable,
+        vec![Incompatible::MissingEvents]
+    );
 }
 
 #[test]

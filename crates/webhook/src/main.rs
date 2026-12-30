@@ -14,6 +14,7 @@ use serde_json::{Value, json};
 use std::{
     io::{self, Read},
     net::SocketAddr,
+    path::PathBuf,
     process::ExitCode,
     time::Duration,
 };
@@ -29,6 +30,7 @@ struct Profile {
     protected_hosts: Vec<String>,
     protected: Vec<ipnet::IpNet>,
     internal: Vec<ipnet::IpNet>,
+    alias_key_file: Option<PathBuf>,
 }
 
 async fn send() -> Result<Value, ReasonCode> {
@@ -67,10 +69,25 @@ async fn send() -> Result<Value, ReasonCode> {
             additional_roots_der: vec![],
         },
     )?;
-    let mut diagnostics = Diagnostics::new(Labels {
+    let labels = Labels {
         clients: [profile.client].into(),
         ..Labels::default()
-    })?;
+    };
+    let mut diagnostics = match profile.alias_key_file {
+        Some(path) => {
+            if !path.is_absolute() || !path.is_file() {
+                return Err(ConfigInvalid);
+            }
+            let mut file = std::fs::File::open(path).map_err(|_| ConfigInvalid)?;
+            let mut key = [0; 32];
+            file.read_exact(&mut key).map_err(|_| ConfigInvalid)?;
+            if file.read(&mut [0]).map_err(|_| ConfigInvalid)? != 0 {
+                return Err(ConfigInvalid);
+            }
+            Diagnostics::with_alias_key(labels, key)?
+        }
+        None => Diagnostics::new(labels)?,
+    };
     let mut body = Vec::new();
     const LIMIT: u64 = 1024 * 1024;
     io::stdin()
@@ -83,17 +100,25 @@ async fn send() -> Result<Value, ReasonCode> {
     let mut req = Request::new(Method::Post, &profile.url);
     req.content_type = Some(HeaderValue::from_static("application/json"));
     req.body = body.into();
+    let scope = diagnostics.alias_scope().map(str::to_owned);
     let mut event = Value::Null;
     let execution = client
         .send(req, &mut diagnostics, |report| {
-            event = serde_json::to_value(report)?;
+            // A process-local sequence number cannot identify a one-shot sender.
+            if scope.is_none() {
+                let mut masked = report.clone();
+                masked.destination = outbound_policy_core::report::Destination::Unknown;
+                event = serde_json::to_value(masked)?;
+            } else {
+                event = serde_json::to_value(report)?;
+            }
             Ok::<_, serde_json::Error>(())
         })
         .await;
     // No redirect target, response payload, request data, or lower-level errors.
     Ok(
         json!({"status":execution.result.as_ref().ok().map(|r|r.status.as_u16()),
-        "error":execution.result.err(),"audit_error":execution.audit.err(),"event":event}),
+        "error":execution.result.err(),"audit_error":execution.audit.err(),"alias_scope":scope,"event":event}),
     )
 }
 

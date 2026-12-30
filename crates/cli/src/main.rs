@@ -2,7 +2,7 @@
 #![forbid(unsafe_code)]
 mod ide;
 use outbound_policy_core::{
-    CompiledPolicy, Decision, Mode, Policy, Verdict,
+    CompiledPolicy, Decision, Mode, Policy, ReasonCode, Verdict,
     offline::Observation,
     report::{Action, Outcome, Report},
 };
@@ -169,7 +169,7 @@ fn run(args: &[&str], json: bool, out: &mut impl Write) -> Result<u8, Error> {
             let mut code = if audit.incomplete { 4 } else { 0 };
             match args[0] {
                 "audit" => {
-                    if audit.uncertain > 0 {
+                    if audit.uncertain > 0 || audit.connection_failures > 0 {
                         code = 4;
                     }
                     if code == 0 && (audit.denied > 0 || audit.blocked > 0) {
@@ -180,10 +180,11 @@ fn run(args: &[&str], json: bool, out: &mut impl Write) -> Result<u8, Error> {
                         &audit,
                         || {
                             format!(
-                                "recorded={} denied={} blocked={} uncertain={} incomplete={}",
+                                "recorded={} denied={} blocked={} connection_failures={} uncertain={} incomplete={}",
                                 audit.recorded,
                                 audit.denied,
                                 audit.blocked,
+                                audit.connection_failures,
                                 audit.uncertain,
                                 audit.incomplete
                             )
@@ -241,6 +242,7 @@ struct Audit {
     recorded: u64,
     denied: u64,
     blocked: u64,
+    connection_failures: u64,
     uncertain: u64,
     incomplete: bool,
 }
@@ -248,7 +250,11 @@ impl Audit {
     fn record(&mut self, event: &Report<'_, Decision>) {
         self.recorded += 1;
         self.denied += u64::from(event.policy_decision.verdict == Verdict::Deny);
-        self.blocked += u64::from(event.action == Action::Block);
+        if event.outcome == Outcome::Failed(ReasonCode::ConnectionFailed) {
+            self.connection_failures += 1;
+        } else {
+            self.blocked += u64::from(event.action == Action::Block);
+        }
         self.uncertain += u64::from(
             matches!(
                 event.policy_decision.verdict,
