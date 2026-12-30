@@ -44,6 +44,13 @@ const config = {
   profile: root + '/fixtures/webhook.json',
   policy: root + '/fixtures/webhook-policy.json'
 };
+const installed = JSON.parse(readFileSync('node_modules/@outbound-policy/core/package.json', 'utf8'));
+const version = installed.version;
+assert.deepEqual(command(['--version'], '', 0), {version, core:version});
+const info = spawnSync(config.binary, ['--version'], {encoding:'utf8'});
+assert.equal(info.status, 0);
+assert.deepEqual(JSON.parse(info.stdout), {version, core:version, protocol_version:1});
+assert.equal(createRequire(import.meta.url)('@outbound-policy/core/webhook').postJson, postJson);
 const reply = await postJson(config, {marker:'secret'});
 assert.equal(reply.status, null);
 assert.equal(reply.error, 'address_forbidden');
@@ -147,3 +154,10 @@ for (const mode of ['overflow', 'partial']) {
   await assert.rejects(postJson(mock(mode), {}), /^Error: delivery_unknown$/);
 }
 await assert.rejects(postJson({...config,binary:dir+'/missing'}, {}), /^Error: adapter_unavailable$/);
+
+// Both children would outlive the adapter deadline without forced termination.
+await Promise.all(['stall', 'hang'].map(async mode => {
+  const start = performance.now();
+  await assert.rejects(postJson(mock(mode), mode === 'stall' ? 'x'.repeat(1000000) : {}), /^Error: delivery_unknown$/);
+  assert.ok(performance.now() - start < 25000, 'subprocess exceeded deadline');
+}));

@@ -66,10 +66,54 @@ def notices(target, packages, destination):
         files = sorted(f for f in folder.iterdir() if f.is_file()
                        and f.name.upper().startswith(("LICENSE", "LICENCE", "NOTICE", "COPYING")))
         require(files and p["license"], f"Review missing notices for {key}")
+        if target == "wasm32-unknown-unknown":
+            reviewed = {"MIT", "MIT OR Apache-2.0", "Apache-2.0 OR MIT", "Unlicense OR MIT",
+                        "Unicode-3.0", "(MIT OR Apache-2.0) AND Unicode-3.0"}
+            require(p["license"] in reviewed, f"Review new Wasm license for {key}")
+            if "Unicode-3.0" in p["license"]:
+                require(any("UNICODE LICENSE V3" in f.read_text().upper() for f in files),
+                        f"Review Unicode notice for {key}")
         header = f"{p['name']} {p['version']} · {p['license']}\n{p['repository'] or ''}"
         sections.append(header + "\n" + "\n".join(f.read_text(encoding="utf8") for f in files))
     destination.write_text("\n\n".join(sections), encoding="utf8")
     print(f"{len(sections)} third-party entries for {target}")
+
+
+def wasm_notices():
+    require(output("wasm-bindgen", "--version") == "wasm-bindgen 0.2.131",
+            "Review wasm-bindgen CLI version and NOTICES.txt")
+    dest = NODE / "dist/THIRD_PARTY.txt"
+    notices("wasm32-unknown-unknown", ["outbound-policy-wasm"], dest)
+    docs = Path(output("rustc", "--print", "sysroot")) / "share/doc/rust"
+    copyright_file = docs / "COPYRIGHT-library.html"
+    require(copyright_file.is_file(), "Install rust-docs for the active toolchain")
+    shutil.copyfile(copyright_file, NODE / "dist" / copyright_file.name)
+    with dest.open("a", encoding="utf8") as f:
+        f.write("\nRust standard library · " + output("rustc", "-V") + "\nSee COPYRIGHT-library.html\n")
+        for name in ("MIT", "Apache-2.0", "LLVM-exception", "Unicode-3.0"):
+            f.write((docs / "licenses" / (name + ".txt")).read_text(encoding="utf8") + "\n")
+
+
+def verify_npm(path):
+    allowed = {"README.md", "package.json", "NOTICES.txt", "index.js", "index.d.ts",
+               "webhook.js", "webhook.d.ts", "dist/bindings.js", "dist/bindings_bg.wasm",
+               "dist/THIRD_PARTY.txt", "dist/COPYRIGHT-library.html", "dist/LICENSE"}
+    require(PACKAGE["name"] == "@outbound-policy/core" and not PACKAGE.get("scripts")
+            and not PACKAGE.get("dependencies"), "Unexpected npm package configuration")
+    with tarfile.open(path) as archive:
+        names = archive.getnames()
+        require(len(names) == len(allowed) and set(names) == {"package/" + f for f in allowed},
+                "Unexpected or missing npm archive entries")
+        for name in names:
+            member = archive.getmember(name)
+            require(member.isfile(), "Only regular npm files are allowed")
+            data = archive.extractfile(member).read()
+            require(data == (NODE / name.removeprefix("package/")).read_bytes(), "Stale file: " + name)
+            if name.endswith((".wasm", ".js")):
+                paths = [str(ROOT), str(Path.home()), os.getenv("CARGO_HOME"), "/var/folders/", "/Users/", "/home/"]
+                require(not any(p and p.encode() in data for p in paths), "Local path in " + name)
+    require((NODE / "dist/LICENSE").read_bytes() == Path("LICENSE").read_bytes(), "MIT license mismatch")
+    print(hashlib.sha256(path.read_bytes()).hexdigest(), path.name)
 
 
 def verify_ide(path):
@@ -117,9 +161,7 @@ def bundle():
             archive.add(path, arcname=path.name)
     name = output("npm", "pack", "--silent", "--offline", "--ignore-scripts",
                   "--pack-destination", stage, cwd=NODE)
-    with tarfile.open(stage / name) as npm:
-        required = {"package/" + f for f in PACKAGE["files"]}
-        require(required.issubset(npm.getnames()), "Missing npm files")
+    verify_npm(stage / name)
     sums = [f"{hashlib.sha256(f.read_bytes()).hexdigest()}  {f.name}" for f in sorted(stage.iterdir())]
     (stage / "SHA256SUMS").write_text("\n".join(sums) + "\n")
     print(stage)
@@ -128,7 +170,9 @@ def bundle():
 if __name__ == "__main__":
     versions()
     if sys.argv[1:] == ["wasm"]:
-        notices("wasm32-unknown-unknown", ["outbound-policy-wasm"], NODE / "dist/THIRD_PARTY.txt")
+        wasm_notices()
+    elif len(sys.argv) == 3 and sys.argv[1] == "npm":
+        verify_npm(Path(sys.argv[2]))
     elif sys.argv[1:] == ["native"]:
         TARGET.mkdir(exist_ok=True, parents=True)
         native_notices(TARGET / "THIRD_PARTY.txt")
@@ -137,4 +181,4 @@ if __name__ == "__main__":
     elif sys.argv[1:] == ["ide"]:
         verify_ide(IDE / f"build/distributions/outbound-policy-idea-{VERSION}.zip")
     elif sys.argv[1:]:
-        raise SystemExit("Usage: release.py [wasm|native|ide|bundle]")
+        raise SystemExit("Usage: release.py [wasm|npm ARCHIVE|native|ide|bundle]")

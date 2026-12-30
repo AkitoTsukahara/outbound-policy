@@ -13,6 +13,8 @@
 
 Rust、npm、Gradle は当面同じバージョンにそろえる。スキーマ版と利用者の policy_version は別管理。バージョン変更時は検査対象のマニフェスト、導入例と期待するファイル名をまとめて更新する。自己診断の成功だけでは全 API の互換性は保証されない。
 
+npm は [初回公開の確認手順](npm.md) に従い、同じ tgz を Node.js 22 と 24 で検証する。検証用の TypeScript 5.9.3 は PATH 上の tsc または環境変数 TSC で指定する。
+
 ## 再現と梱包
 
 クリーンな対象コミットで [Rust の手順](README.md)、[Node の準備](../integrations.md)、[IDE の準備](intellij.md) を確認する。Python 3.9 以降、Git、Unix 上の PHP 8 以降も必要。依存の取得後に試験を行う。

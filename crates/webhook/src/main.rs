@@ -19,6 +19,8 @@ use std::{
     time::Duration,
 };
 
+const PROTOCOL_VERSION: u32 = 1;
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Profile {
@@ -124,10 +126,22 @@ async fn send() -> Result<Value, ReasonCode> {
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> ExitCode {
+    if std::env::args_os().skip(1).eq(["--version"]) {
+        let info = json!({
+            "version": env!("CARGO_PKG_VERSION"),
+            "core": outbound_policy_core::VERSION,
+            "protocol_version": PROTOCOL_VERSION,
+        });
+        return if serde_json::to_writer(io::stdout().lock(), &info).is_ok() {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::from(3)
+        };
+    }
     let mut reply = send()
         .await
         .unwrap_or_else(|reason| json!({"status":null,"error":reason}));
-    reply["protocol_version"] = json!(1);
+    reply["protocol_version"] = json!(PROTOCOL_VERSION);
     if serde_json::to_writer(io::stdout().lock(), &reply).is_err() {
         return ExitCode::from(3);
     }
