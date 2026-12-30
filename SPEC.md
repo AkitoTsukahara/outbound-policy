@@ -113,6 +113,6 @@
 | [#10](https://github.com/AkitoTsukahara/outbound-policy/issues/10) | CLI、Wasm/JS、Node.js・PHP Webhook | 同じ入力での判定一致、配布物の導入、送信前の遮断 |
 | [#11](https://github.com/AkitoTsukahara/outbound-policy/issues/11) | [IntelliJ IDEA 2026.1 の手動診断](docs/intellij.md) | 指定済みのローカル CLI で固定例の判定、理由、ルール ID を照合。実行不能、差異、キャンセル時は UNKNOWN。本番通信の制御対象外 |
 | [#13](https://github.com/AkitoTsukahara/outbound-policy/issues/13) | [設定補完・検証、Java の HTTP 候補、ローカル診断の閲覧](docs/intellij.md) | 信頼済みプロジェクトで実行。理由・ルール ID と位置を表示。動的・未対応は UNKNOWN。比較可能な 2 期間だけ違反を分類し、下書きは未承認のまま表示 |
-| 後続 [#12](https://github.com/AkitoTsukahara/outbound-policy/issues/12) | IntelliJ プラグイン、配布・性能検証 | コアとの判定互換性、対象範囲の表示、回帰テストと公開手順 |
+| [#12](https://github.com/AkitoTsukahara/outbound-policy/issues/12) | [共通回帰試験と性能測定](docs/research/release-candidate.md)、[配布手順](docs/development/release.md) | 同一版の判定・理由・ルール ID、機密除去、接続試験、同梱物を検査。候補作成と外部公開は別の判断とする |
 
-MVP はライブラリで導入から棚卸しまでを一巡できる範囲とする。親 Issue の完了にはさらに配布手順と性能検証が必要。平文 HTTP の本番利用、自動追従、proxy、接続共有、HTTP/2・3、ワイルドカードは個別に安全条件を検証してから拡張する。HTTP の Origin 判定はコアで扱い、本番ガードでは拒否する。
+MVP はライブラリで導入から棚卸しまでを一巡できる範囲とする。配布前の試験と制約はリリース候補ごとに記録する。平文 HTTP の本番利用、自動追従、proxy、接続共有、HTTP/2・3、ワイルドカードは個別に安全条件を検証してから拡張する。HTTP の Origin 判定はコアで扱い、本番ガードでは拒否する。

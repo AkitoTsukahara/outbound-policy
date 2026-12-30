@@ -19,6 +19,10 @@ cargo test --workspace --locked
 
 [接続ガードの隔離試験](connection-guard.md) は Linux で `scripts/test-isolated.sh` を実行する。jq、iproute2、sudo、unshare が必要。新しいネットワーク名前空間内のループバックだけにアドレスを付与し、テストバイナリは一般ユーザーで実行する。通常の cargo test ではこの試験をスキップし、CI で別途実行する。
 
+## 配布前の検証
+
+[候補の作成と公開手順](release.md) · [検証記録と性能の測定条件](../research/release-candidate.md) · [セキュリティ報告](../../SECURITY.md)
+
 ## 設計資料
 
 - [製品仕様とモード別の動作](../../SPEC.md) · [脅威モデルと接続条件](../../THREAT_MODEL.md)

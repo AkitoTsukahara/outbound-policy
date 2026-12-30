@@ -14,6 +14,6 @@
 | 利用経路 | #10 | CLI と npm 向け Wasm/JS ライブラリの判定互換性を確認。Node.js・PHP は固定宛先への JSON POST に対応 |
 | IDE 基盤 | #11 | [IntelliJ IDEA で CLI を呼び出す](docs/development/intellij.md)。共有例で判定の一致と失敗時の UNKNOWN を確認 |
 | IDE 機能 | #13 | [設定補完・検証、Java HTTP の候補検査、診断の閲覧](docs/intellij.md) を実装。新規・継続違反と未承認候補を確認 |
-| リリース | #12 | 共通回帰試験、性能測定、依存物の帰属・npm 公開と IDE プラグイン配布の手順を確認 |
+| リリース | #12 | [リリース候補の記録](docs/research/release-candidate.md) と [チャネル別の公開手順](docs/development/release.md) を整備。実際の公開は別途判断 |
 
 MVP は #9 まで。#6 で実証できなかった経路を #9 で有効にしない。npm 公開と IDE プラグイン提供を目標とし、crates.io 公開は未定。

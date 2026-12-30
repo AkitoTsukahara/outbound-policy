@@ -2,6 +2,10 @@
 
 サーバーアプリから外部 API や Webhook への送信先を、HTTP クライアントごとに定義するライブラリです。送信先のホストだけでなく、ポート、HTTP メソッド、パス、IP アドレスも条件にできます。
 
+現在はソースから導入できる **0.1.0 のリリース候補**です。npm、crates.io、JetBrains Marketplace では未公開です。オフライン判定だけで実際の通信を遮断することはできません。
+
+[CLI](docs/cli.md) · [Node.js と PHP](docs/integrations.md) · [IntelliJ IDEA](docs/intellij.md) · [性能と検証範囲](docs/research/release-candidate.md) · [脆弱性の非公開報告](SECURITY.md)
+
 ## 請求通知の送信先を限定する
 
 たとえば、請求処理を担当する `billing` クライアントから、通知用 API への POST だけを許可するには、次のように設定します。
