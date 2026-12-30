@@ -1,0 +1,278 @@
+//! Connection planning for a trusted, one-shot direct HTTPS adapter.
+//! No DNS, sockets, clocks or TLS implementation are provided by this crate.
+#![forbid(unsafe_code)]
+
+mod address;
+use address::contains;
+pub use address::{Scope, classify};
+use ipnet::IpNet;
+use outbound_policy_core::{
+    CompiledPolicy, Decision, Mode,
+    ReasonCode::{self, *},
+    RequestObservation, Resolution, Verdict,
+};
+use std::{
+    collections::BTreeSet,
+    net::{IpAddr, SocketAddr},
+};
+use url::{Host, Url};
+
+/// The adapter must reject unknown routing, proxy requirements, shared
+/// connections, resolver overrides and automatic retries or redirects.
+#[derive(PartialEq, Eq)]
+pub enum Route {
+    DedicatedDirectHttps,
+    Unsupported,
+}
+
+/// A trusted resolver must finish both families, following CNAMEs to terminal
+/// addresses. Empty family = authoritative NODATA. Any error is Incomplete.
+pub enum Answer {
+    Complete {
+        a: Vec<std::net::Ipv4Addr>,
+        aaaa: Vec<std::net::Ipv6Addr>,
+    },
+    Incomplete,
+}
+
+pub struct Exception {
+    pub id: String,
+    pub environment: String,
+    pub client: String,
+    pub origin: String,
+    pub networks: Vec<IpNet>,
+    pub purpose: String,
+    pub owner: String,
+    pub approver: String,
+    pub expires_unix: u64,
+}
+
+pub struct Organization {
+    pub environment: String,
+    pub protected_hosts: Vec<String>,
+    pub protected: Vec<IpNet>,
+    pub internal: Vec<IpNet>,
+    pub exceptions: Vec<Exception>,
+}
+
+pub struct Guard {
+    policy: CompiledPolicy,
+    org: Organization,
+}
+
+fn valid_network(net: &IpNet) -> bool {
+    net.addr() == net.network() && net.prefix_len() > 0 && net.addr().to_canonical() == net.addr()
+}
+
+fn valid_origin(origin: &str) -> bool {
+    origin.starts_with("https://")
+        && Url::parse(origin).is_ok_and(|u| {
+            u.origin().ascii_serialization() == origin
+                && u.port() != Some(0)
+                && u.host_str()
+                    .is_some_and(|h| !h.ends_with('.') && !h.contains('*'))
+        })
+}
+
+impl Guard {
+    /// Organization settings come from a separate trusted administrative source.
+    pub fn new(
+        policy: CompiledPolicy,
+        org: Organization,
+        route: Route,
+    ) -> Result<Self, ReasonCode> {
+        if route != Route::DedicatedDirectHttps {
+            return Err(TransportUnsupported);
+        }
+        if org.environment.trim().is_empty()
+            || !org.protected.iter().chain(&org.internal).all(valid_network)
+            || org.protected_hosts.iter().any(|s| {
+                !matches!(Host::parse(s), Ok(Host::Domain(ref name)) if name == s && !name.ends_with('.') && !name.contains('*'))
+            }) { return Err(ConfigInvalid); }
+        let mut ids = BTreeSet::new();
+        for e in &org.exceptions {
+            if [
+                &e.id,
+                &e.environment,
+                &e.client,
+                &e.purpose,
+                &e.owner,
+                &e.approver,
+            ]
+            .iter()
+            .any(|s| s.trim().is_empty() || s.trim() != s.as_str())
+                || !ids.insert(&e.id)
+                || !valid_origin(&e.origin)
+                || e.owner == e.approver
+                || e.networks.is_empty()
+                || !e.networks.iter().all(valid_network)
+            {
+                return Err(ConfigInvalid);
+            }
+        }
+        Ok(Self { policy, org })
+    }
+
+    fn scope(&self, ip: IpAddr) -> Scope {
+        let ip = ip.to_canonical();
+        if contains(&self.org.protected, ip) {
+            return Scope::Forbidden;
+        }
+        match classify(ip) {
+            Scope::Public if contains(&self.org.internal, ip) => Scope::Internal,
+            scope => scope,
+        }
+    }
+
+    /// A new request (including any manually submitted redirect) starts here.
+    /// Resolve once, then pass only the returned socket address to connect.
+    pub fn plan(
+        &self,
+        client: &str,
+        method: &str,
+        raw_url: &str,
+        adapter_url: &str,
+        resolve: impl FnOnce(&str) -> Answer,
+        clock: impl FnOnce() -> Option<u64>,
+    ) -> Result<Plan<'_>, ReasonCode> {
+        let evaluate = |resolution| {
+            self.policy.evaluate_with_url(
+                &RequestObservation {
+                    client,
+                    method,
+                    raw_url,
+                    resolution,
+                },
+                adapter_url,
+            )
+        };
+        let enforce = self.policy.policy().mode() == Mode::Enforce;
+        let first = evaluate(Resolution::NotRun);
+        if first.verdict == Verdict::Invalid || (enforce && first.verdict == Verdict::Deny) {
+            return Err(first.reason);
+        }
+        let url = Url::parse(raw_url).map_err(|_| InvalidUrl)?;
+        if url.scheme() != "https" {
+            return Err(TransportUnsupported);
+        }
+        let ips: Vec<IpAddr> = match url.host().ok_or(InvalidUrl)? {
+            Host::Ipv4(ip) => vec![ip.into()],
+            Host::Ipv6(ip) => vec![ip.into()],
+            Host::Domain(name) => {
+                if matches!(
+                    name,
+                    "localhost"
+                        | "metadata.google.internal"
+                        | "metadata.goog"
+                        | "instance-data.ec2.internal"
+                ) || name.ends_with(".localhost")
+                    || self.org.protected_hosts.iter().any(|h| h == name)
+                {
+                    return Err(AddressForbidden);
+                }
+                let Answer::Complete { a, aaaa } = resolve(&format!("{name}.")) else {
+                    return Err(DnsIncomplete);
+                };
+                a.into_iter()
+                    .map(IpAddr::V4)
+                    .chain(aaaa.into_iter().map(IpAddr::V6))
+                    .collect()
+            }
+        };
+        let addr = *ips.first().ok_or(DnsIncomplete)?;
+        let scope = self.scope(addr);
+        if scope == Scope::Forbidden || ips.iter().any(|ip| self.scope(*ip) != scope) {
+            return Err(AddressForbidden);
+        }
+        let decision = evaluate(Resolution::Complete(&ips));
+        if decision.verdict != Verdict::Allow && (enforce || decision.verdict != Verdict::Deny) {
+            return Err(decision.reason);
+        }
+        let exception = if scope == Scope::Internal {
+            if decision.verdict != Verdict::Allow {
+                return Err(AddressForbidden);
+            }
+            let origin = url.origin().ascii_serialization();
+            let mut matches = self
+                .org
+                .exceptions
+                .iter()
+                .filter(|e| {
+                    e.environment == self.org.environment
+                        && e.client == client
+                        && e.origin == origin
+                        && ips
+                            .iter()
+                            .all(|ip| contains(&e.networks, ip.to_canonical()))
+                })
+                .peekable();
+            matches.peek().ok_or(AddressForbidden)?;
+            let now = clock().ok_or(ExceptionExpired)?;
+            Some(
+                matches
+                    .filter(|e| now < e.expires_unix)
+                    .min_by_key(|e| &e.id)
+                    .ok_or(ExceptionExpired)?,
+            )
+        } else {
+            None
+        };
+        Ok(Plan {
+            guard: self,
+            peer: SocketAddr::new(addr.to_canonical(), url.port().unwrap_or(443)),
+            url,
+            decision,
+            exception,
+        })
+    }
+}
+
+/// Single-use connection plan. The original host remains the TLS identity.
+pub struct Plan<'a> {
+    guard: &'a Guard,
+    peer: SocketAddr,
+    url: Url,
+    decision: Decision,
+    exception: Option<&'a Exception>,
+}
+
+impl<'a> Plan<'a> {
+    pub fn peer(&self) -> SocketAddr {
+        self.peer
+    }
+    pub fn url(&self) -> &Url {
+        &self.url
+    }
+    pub fn decision(&self) -> &Decision {
+        &self.decision
+    }
+    pub fn exception_id(&self) -> Option<&str> {
+        self.exception.map(|e| e.id.as_str())
+    }
+
+    /// Call immediately after connect, before starting TLS.
+    pub fn connected(self, actual: SocketAddr) -> Result<Connected<'a>, ReasonCode> {
+        if actual != self.peer {
+            return Err(PeerMismatch);
+        }
+        Ok(Connected(self))
+    }
+}
+
+pub struct Connected<'a>(Plan<'a>);
+
+impl Connected<'_> {
+    /// After successful certificate verification, check the live configuration
+    /// and exception again immediately before writing HTTP bytes.
+    pub fn before_send(self, current: &Guard, now: Option<u64>) -> Result<(), ReasonCode> {
+        if !std::ptr::eq(self.0.guard, current) {
+            return Err(PolicyChanged);
+        }
+        if let Some(e) = self.0.exception
+            && now.is_none_or(|n| n >= e.expires_unix)
+        {
+            return Err(ExceptionExpired);
+        }
+        Ok(())
+    }
+}
