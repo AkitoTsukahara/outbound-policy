@@ -80,6 +80,16 @@ fn valid_origin(origin: &str) -> bool {
         })
 }
 
+// The synchronous entry points supply only immediately ready futures.
+// Poll once without starting an executor or blocking an existing runtime.
+fn immediate<T>(future: impl Future<Output = T>) -> T {
+    use std::task::{Context, Poll, Waker};
+    match std::pin::pin!(future).poll(&mut Context::from_waker(Waker::noop())) {
+        Poll::Ready(value) => value,
+        Poll::Pending => unreachable!("synchronous adapter suspended"),
+    }
+}
+
 impl Guard {
     /// Organization settings come from a separate trusted administrative source.
     pub fn new(
@@ -149,17 +159,24 @@ impl Guard {
         resolve: impl FnOnce(&str) -> Answer,
         clock: impl FnOnce() -> Option<u64>,
     ) -> Result<Plan<'_>, ReasonCode> {
-        self.assess(client, method, raw_url, adapter_url, resolve, clock)
-            .map_err(|failure| failure.reason)
+        immediate(self.assess(
+            client,
+            method,
+            raw_url,
+            adapter_url,
+            |name| std::future::ready(resolve(&name)),
+            clock,
+        ))
+        .map_err(|failure| failure.reason)
     }
 
-    fn assess(
+    async fn assess<F: Future<Output = Answer>>(
         &self,
         client: &str,
         method: &str,
         raw_url: &str,
         adapter_url: &str,
-        resolve: impl FnOnce(&str) -> Answer,
+        resolve: impl FnOnce(String) -> F,
         clock: impl FnOnce() -> Option<u64>,
     ) -> Result<Plan<'_>, Rejected> {
         let evaluate = |resolution| {
@@ -181,7 +198,7 @@ impl Guard {
                 decision,
             });
         }
-        let (url, ips) = match self.resolve(raw_url, resolve) {
+        let (url, ips) = match self.resolve(raw_url, resolve).await {
             Ok(resolved) => resolved,
             Err(reason) => return Err(Rejected { decision, reason }),
         };
@@ -201,10 +218,10 @@ impl Guard {
         })
     }
 
-    fn resolve(
+    async fn resolve<F: Future<Output = Answer>>(
         &self,
         raw_url: &str,
-        resolve: impl FnOnce(&str) -> Answer,
+        resolve: impl FnOnce(String) -> F,
     ) -> Result<(Url, Vec<IpAddr>), ReasonCode> {
         let url = Url::parse(raw_url).map_err(|_| InvalidUrl)?;
         if url.scheme() != "https" {
@@ -225,7 +242,7 @@ impl Guard {
                 {
                     return Err(AddressForbidden);
                 }
-                let Answer::Complete { a, aaaa } = resolve(&format!("{name}.")) else {
+                let Answer::Complete { a, aaaa } = resolve(format!("{name}.")).await else {
                     return Err(DnsIncomplete);
                 };
                 a.into_iter()

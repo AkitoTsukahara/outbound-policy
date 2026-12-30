@@ -183,15 +183,44 @@ impl Diagnostics {
         transport: impl FnOnce(Plan<'_>) -> Result<T, ReasonCode>,
         emit: impl FnOnce(&Report<'_>) -> Result<(), E>,
     ) -> Execution<T> {
-        let policy = guard.policy.policy();
-        let assessment = guard.assess(
-            request.client,
-            request.method,
-            request.raw_url,
-            request.adapter_url,
-            resolve,
+        super::immediate(self.execute_async(
+            guard,
+            request,
+            |name| std::future::ready(resolve(&name)),
             clock,
-        );
+            |plan| std::future::ready(transport(plan)),
+            emit,
+        ))
+    }
+
+    /// Asynchronous version of execute. The resolver is polled only after
+    /// preflight and the transport only after complete address authorization.
+    pub async fn execute_async<
+        'a,
+        T,
+        E,
+        R: Future<Output = Answer>,
+        S: Future<Output = Result<T, ReasonCode>>,
+    >(
+        &mut self,
+        guard: &'a Guard,
+        request: Request<'_>,
+        resolve: impl FnOnce(String) -> R,
+        clock: impl FnOnce() -> Option<u64>,
+        transport: impl FnOnce(Plan<'a>) -> S,
+        emit: impl FnOnce(&Report<'_>) -> Result<(), E>,
+    ) -> Execution<T> {
+        let policy = guard.policy.policy();
+        let assessment = guard
+            .assess(
+                request.client,
+                request.method,
+                request.raw_url,
+                request.adapter_url,
+                resolve,
+                clock,
+            )
+            .await;
         let (decision, result, status, internal) = match assessment {
             Err(Rejected { decision, reason }) => {
                 (decision, Err(reason), Status::rejected(reason), false)
@@ -199,7 +228,7 @@ impl Diagnostics {
             Ok(plan) => {
                 let decision = plan.decision().clone();
                 let internal = plan.exception_id().is_some();
-                let result = transport(plan);
+                let result = transport(plan).await;
                 let status = Status::transported(&result);
                 (decision, result, status, internal)
             }
