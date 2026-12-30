@@ -286,3 +286,30 @@ fn build_request(
         .body(Full::new(request.body))
         .map_err(|_| InvalidRequest)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn only_origin_form_and_original_authority_reach_hyper() {
+        for (input, host) in [
+            ("https://BÜCHER.example:443/x?q=a", "xn--bcher-kva.example"),
+            ("https://[2001:db8::1]:8443/x?q=a", "[2001:db8::1]:8443"),
+        ] {
+            let url = Url::parse(input).unwrap();
+            let built = build_request(&url, Request::new(Method::Get, input)).unwrap();
+            assert_eq!(built.uri(), "/x?q=a");
+            assert_eq!(built.headers()[HOST], host);
+            assert!(!built.headers().contains_key(AUTHORIZATION));
+        }
+    }
+
+    #[test]
+    fn authorization_requires_the_exact_origin() {
+        let input = "https://api.example:8443/";
+        let url = Url::parse(input).unwrap();
+        let mut request = Request::new(Method::Get, input);
+        request.authorization = Some(("https://api.example", HeaderValue::from_static("marker")));
+        assert_eq!(build_request(&url, request).err(), Some(InvalidRequest));
+    }
+}

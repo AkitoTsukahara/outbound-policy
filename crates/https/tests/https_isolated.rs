@@ -51,6 +51,8 @@ enum Dns {
     Public,
     Internal,
     Mixed,
+    Dual,
+    Refused,
     V6,
     Broken,
     Alias,
@@ -82,10 +84,10 @@ fn answer(listener: &TcpListener, kind: Dns) -> thread::JoinHandle<()> {
             }
             match family {
                 RecordType::A if kind != Dns::V6 => {
-                    let ip = if kind == Dns::Internal {
-                        PRIVATE
-                    } else {
-                        PUBLIC
+                    let ip = match kind {
+                        Dns::Internal => PRIVATE,
+                        Dns::Refused => "8.0.0.2",
+                        _ => PUBLIC,
                     };
                     response.add_answer(Record::from_rdata(
                         name,
@@ -96,7 +98,9 @@ fn answer(listener: &TcpListener, kind: Dns) -> thread::JoinHandle<()> {
                 RecordType::AAAA if kind == Dns::Broken => {
                     response.metadata.response_code = ResponseCode::ServFail
                 }
-                RecordType::AAAA if matches!(kind, Dns::Mixed | Dns::V6) => {
+                RecordType::AAAA
+                    if matches!(kind, Dns::Mixed | Dns::V6 | Dns::Dual | Dns::Refused) =>
+                {
                     let ip = if kind == Dns::Mixed { "::1" } else { IPV6 };
                     response.add_answer(Record::from_rdata(
                         name,
@@ -199,6 +203,7 @@ impl Fixture {
     fn serve(&self, listener: &TcpListener, status: u16) -> thread::JoinHandle<()> {
         let listener = listener.try_clone().unwrap();
         let server = self.server.clone();
+        let literal = self.origin.starts_with("https://8.0.0.1:");
         thread::spawn(move || {
             let (socket, _) = listener.accept().unwrap();
             socket.set_read_timeout(Some(LIMIT)).unwrap();
@@ -218,10 +223,11 @@ impl Fixture {
                 assert!(bytes.len() < 8192);
             }
             assert_ne!(status, 0);
-            assert_eq!(tls.conn.server_name(), Some("api.example"));
+            assert_eq!(tls.conn.server_name(), (!literal).then_some("api.example"));
+            let host = if literal { PUBLIC } else { "api.example" };
             let request = String::from_utf8(bytes).unwrap().to_lowercase();
             assert!(request.starts_with("post /send?token=marker http/1.1\r\n"));
-            assert!(request.contains(&format!("\r\nhost: api.example:{port}\r\n")));
+            assert!(request.contains(&format!("\r\nhost: {host}:{port}\r\n")));
             assert!(request.contains("\r\nauthorization: bearer marker\r\n"));
             assert!(request.contains("\r\nconnection: close\r\n"));
             if status == 999 {
@@ -290,15 +296,13 @@ impl Fixture {
             t.join().unwrap();
         }
         let attempts = opens() - before;
-        assert_eq!(
-            attempts,
-            u64::from(dns.is_some()) + u64::from(status.is_some())
-        );
+        let target_attempts = u64::from(status.is_some() || expected == Err(ConnectionFailed));
+        assert_eq!(attempts, u64::from(dns.is_some()) + target_attempts);
         println!(
             "mode={} result={actual:?} dns_tcp={} target_tcp={} notification={notification}",
             report["mode"],
             u8::from(dns.is_some()),
-            u8::from(status.is_some())
+            target_attempts
         );
     }
 }
@@ -341,9 +345,37 @@ async fn public_adapter() {
     let c = f.client("enforce", "billing", true).unwrap();
     f.run(&c, Some(Dns::Internal), Ok(200), "none").await;
     f.run(&c, Some(Dns::V6), Ok(200), "none").await;
+    f.run(&c, Some(Dns::Dual), Ok(200), "none").await;
+    f.run(
+        &c,
+        Some(Dns::Refused),
+        Err(ConnectionFailed),
+        "guard_blocked",
+    )
+    .await;
+    let mut literal = Fixture::new(PUBLIC);
+    literal.origin = literal.origin.replace("api.example", PUBLIC);
+    literal
+        .run(
+            &literal.client("enforce", "billing", false).unwrap(),
+            None,
+            Ok(200),
+            "none",
+        )
+        .await;
     for status in [301, 302, 303, 307, 308] {
         f.run(&c, Some(Dns::Alias), Ok(status), "none").await;
     }
+    let before = opens();
+    let next = c
+        .send(
+            Request::new(Method::Get, "https://denied.example/"),
+            &mut Diagnostics::default(),
+            |_| Ok::<_, ()>(()),
+        )
+        .await;
+    assert_eq!(next.result.err(), Some(NoMatch));
+    assert_eq!(opens(), before);
     f.run(&c, Some(Dns::Public), Err(DeliveryUnknown), "none")
         .await;
     let bad = Fixture::new("wrong.example");

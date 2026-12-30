@@ -95,3 +95,41 @@ fn validate(query: &Message, response: &Message) -> Option<Vec<Name>> {
     }
     Some(path)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use hickory_proto::rr::{
+        Record,
+        rdata::{A, CNAME},
+    };
+
+    #[test]
+    fn reject_incomplete_mismatched_or_ambiguous_answers() {
+        let name = Name::from_ascii("api.example.").unwrap();
+        let mut q = Message::query();
+        q.add_query(Query::query(name.clone(), RecordType::A));
+        let mut r = q.clone().into_response();
+        assert!(validate(&q, &r).is_none()); // empty without SOA
+        r.add_answer(Record::from_rdata(
+            name.clone(),
+            5,
+            RData::A(A::new(192, 0, 2, 1)),
+        ));
+        assert!(validate(&q, &r).is_some());
+        r.metadata.truncation = true;
+        assert!(validate(&q, &r).is_none());
+        r.metadata.truncation = false;
+        r.metadata.id ^= 1;
+        assert!(validate(&q, &r).is_none());
+        r.metadata.id ^= 1;
+        r.add_answer(Record::from_rdata(
+            name.clone(),
+            5,
+            RData::CNAME(CNAME(name)),
+        ));
+        assert!(validate(&q, &r).is_none());
+        r.answers.remove(0);
+        assert!(validate(&q, &r).is_none());
+    }
+}
