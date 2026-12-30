@@ -10,7 +10,7 @@
 | 接続ガード | #6 | [接続契約](docs/development/connection-guard.md) と試験用 HTTPS アダプターで全候補・例外・追従停止を検証。製品用の実証は #9 |
 | 段階導入 | #7 | [3 モードと診断](crates/guard/src/diagnostics.rs) を実装。隔離 HTTPS 試験で送信件数と通知を照合 |
 | 運用 | #8 | [通信先の集計と比較](docs/inventory.md) を実装。固定 JSONL で未承認の下書き、期間差分、比較不能条件を確認 |
-| 実行時 | #9 | reqwest を第一候補に、送信前の peer 照合を含む隔離試験に合格した構成だけを提供 |
+| 実行時 | #9 | [HTTPS クライアント](crates/https/src/lib.rs) を実装。Tokio・rustls・Hyper を用い、公開 API から隔離 DNS・TLS サーバーで検証 |
 | 利用経路 | #10 | CLI と npm 向け Wasm/JS ライブラリの判定互換性を確認。Node.js・Laravel の実行時連携を検討 |
 | IDE | #11・#13 | IntelliJ Platform プラグインの連携方式を決め、設定編集と記録済み診断の閲覧を実装 |
 | リリース | #12 | 共通回帰試験、性能測定、依存物の帰属・npm 公開と IDE プラグイン配布の手順を確認 |
