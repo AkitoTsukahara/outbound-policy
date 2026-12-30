@@ -85,7 +85,10 @@ fn stable_report_distinguishes_skipped_guard_from_pass() {
         policy_version: "billing-07",
         unix_seconds: 0,
         mode: Mode::Enforce,
-        client: "billing",
+        client: Some("billing"),
+        call_site: None,
+        notification: Notification::PolicyViolation,
+        internal_exception: false,
         destination: Destination::LocalAlias("host-1"),
         method: "POST",
         policy_decision: &decision,
@@ -99,7 +102,7 @@ fn stable_report_distinguishes_skipped_guard_from_pass() {
             "schema_version":1, "policy_version":"billing-07", "unix_seconds":0,
             "mode":"enforce","client":"billing","destination":{"local_alias":"host-1"},
             "method":"POST","policy_decision":{"verdict":"deny","reason":"explicit_deny","rule_ids":["a","z"]},
-            "guard_decision":"not_run","action":"block","outcome":"not_sent"
+            "notification":"policy_violation","internal_exception":false,"guard_decision":"not_run","action":"block","outcome":"not_sent"
         })
     );
 }

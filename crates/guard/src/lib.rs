@@ -3,6 +3,12 @@
 #![forbid(unsafe_code)]
 
 mod address;
+pub mod diagnostics;
+
+struct Rejected {
+    decision: Decision,
+    reason: ReasonCode,
+}
 use address::contains;
 pub use address::{Scope, classify};
 use ipnet::IpNet;
@@ -143,6 +149,19 @@ impl Guard {
         resolve: impl FnOnce(&str) -> Answer,
         clock: impl FnOnce() -> Option<u64>,
     ) -> Result<Plan<'_>, ReasonCode> {
+        self.assess(client, method, raw_url, adapter_url, resolve, clock)
+            .map_err(|failure| failure.reason)
+    }
+
+    fn assess(
+        &self,
+        client: &str,
+        method: &str,
+        raw_url: &str,
+        adapter_url: &str,
+        resolve: impl FnOnce(&str) -> Answer,
+        clock: impl FnOnce() -> Option<u64>,
+    ) -> Result<Plan<'_>, Rejected> {
         let evaluate = |resolution| {
             self.policy.evaluate_with_url(
                 &RequestObservation {
@@ -155,10 +174,38 @@ impl Guard {
             )
         };
         let enforce = self.policy.policy().mode() == Mode::Enforce;
-        let first = evaluate(Resolution::NotRun);
-        if first.verdict == Verdict::Invalid || (enforce && first.verdict == Verdict::Deny) {
-            return Err(first.reason);
+        let mut decision = evaluate(Resolution::NotRun);
+        if decision.verdict == Verdict::Invalid || (enforce && decision.verdict == Verdict::Deny) {
+            return Err(Rejected {
+                reason: decision.reason,
+                decision,
+            });
         }
+        let (url, ips) = match self.resolve(raw_url, resolve) {
+            Ok(resolved) => resolved,
+            Err(reason) => return Err(Rejected { decision, reason }),
+        };
+        if !ips.is_empty() {
+            decision = evaluate(Resolution::Complete(&ips));
+        }
+        let (peer, exception) = match self.authorize(client, &decision, &url, &ips, clock) {
+            Ok(authorized) => authorized,
+            Err(reason) => return Err(Rejected { decision, reason }),
+        };
+        Ok(Plan {
+            guard: self,
+            peer,
+            url,
+            decision,
+            exception,
+        })
+    }
+
+    fn resolve(
+        &self,
+        raw_url: &str,
+        resolve: impl FnOnce(&str) -> Answer,
+    ) -> Result<(Url, Vec<IpAddr>), ReasonCode> {
         let url = Url::parse(raw_url).map_err(|_| InvalidUrl)?;
         if url.scheme() != "https" {
             return Err(TransportUnsupported);
@@ -187,12 +234,23 @@ impl Guard {
                     .collect()
             }
         };
+        Ok((url, ips))
+    }
+
+    fn authorize(
+        &self,
+        client: &str,
+        decision: &Decision,
+        url: &Url,
+        ips: &[IpAddr],
+        clock: impl FnOnce() -> Option<u64>,
+    ) -> Result<(SocketAddr, Option<&Exception>), ReasonCode> {
+        let enforce = self.policy.policy().mode() == Mode::Enforce;
         let addr = *ips.first().ok_or(DnsIncomplete)?;
         let scope = self.scope(addr);
         if scope == Scope::Forbidden || ips.iter().any(|ip| self.scope(*ip) != scope) {
             return Err(AddressForbidden);
         }
-        let decision = evaluate(Resolution::Complete(&ips));
         if decision.verdict != Verdict::Allow && (enforce || decision.verdict != Verdict::Deny) {
             return Err(decision.reason);
         }
@@ -225,13 +283,10 @@ impl Guard {
         } else {
             None
         };
-        Ok(Plan {
-            guard: self,
-            peer: SocketAddr::new(addr.to_canonical(), url.port().unwrap_or(443)),
-            url,
-            decision,
+        Ok((
+            SocketAddr::new(addr.to_canonical(), url.port().unwrap_or(443)),
             exception,
-        })
+        ))
     }
 }
 

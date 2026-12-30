@@ -20,7 +20,14 @@ Rust の純粋な判定コアを一つに保つ。同じ設定と観測値なら
 1. `Policy::parse_schema(&str) -> Result<Policy, ConfigError>` は必須項目、未知の項目、版、ID 重複などを検査する。ID と適用版は ASCII 英数字と `._-` の 1〜64 文字。ルール ID は並び順に依存させず、別用途に再利用しない。任意の path と ips（IP または CIDR の文字列配列）は省略可能。null と空の ips は拒否する。
 2. `Policy::compile(self)` は構造検証後に Origin・メソッド・パス・IP の意味検証を行い、成功した CompiledPolicy にだけ `evaluate(&RequestObservation) -> Decision` を提供する。未解決と取得失敗を区別し、候補ゼロを許可にしない。判定理由は snake_case、同じ効果の ID は昇順。通常の allow だけでは送信できない。
 3. [報告型](crates/core/src/report.rs) は通常判定、ガード、制御、送信結果を分ける。ガードの未実施は not_run。時刻は UTC の Unix 秒。生入力と設定には Debug や Serialize を実装せず、設定エラーはコードと必要な場合のみ 0 始まりのルール位置を返す。
-4. 報告型は文字列の機密性を検証しない。#7 で出力前に登録済み ID とメソッドを確認し、既知の公開 Origin 以外はローカル別名または unknown にする。生 URL、パス、ヘッダー、本文、例外を渡さない。対応表は出力から分離し、外部テレメトリは既定で無効とする。
+4. [Diagnostics::execute](crates/guard/src/diagnostics.rs) が通常判定とガードの結果を保持し、許可された接続計画だけをアダプターに渡す。登録済みのラベルと承認した公開 Origin だけを平文で報告する。生 URL、パス、ヘッダー、本文、例外文字列をコールバックに渡さない。別名の対応表はメモリ内に分離し、外部テレメトリは行わない。
+
+## 診断の境界
+
+- `Guard::plan` は低レベルの接続計画 API で、診断を生成しない。診断を使うアダプターは `Diagnostics::execute` を入口とし、[接続契約](docs/development/connection-guard.md) に従って transport 内で peer、TLS と送信直前の条件を検証する。要求の時刻は記録用で、例外審査には独立して渡された時計を使う。
+- transport が HTTP 応答を受け取った場合はステータスコードにかかわらず送信済みとする。送達が不明なときは必ず `DeliveryUnknown` を返す。ほかのエラーは HTTP 送信前の失敗として扱う。
+- 診断を有効にした要求ごとに同期コールバックを一度呼ぶ。ローカル保存の障害はコールバックの Err で伝える。下位エラーの内容は破棄し、通信結果を変更せずに audit_failed を返す。panic は回復対象に含めない。
+- 開発版の報告形式に notification、internal_exception、任意の call_site を追加し、未登録の client を null にした。既存の公開済みスキーマはない。
 
 ## ライセンスと公開
 

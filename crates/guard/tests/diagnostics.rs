@@ -1,0 +1,206 @@
+mod common;
+use common::*;
+use outbound_policy_core::{Policy, ReasonCode::*, report::*};
+use outbound_policy_guard::{diagnostics::*, *};
+use serde_json::{Value, json};
+
+const API: &str = "https://api.example";
+const PUBLIC: &str = "8.0.0.1";
+
+fn guard(mode: &str) -> Guard {
+    Guard::new(policy(mode, API), org(API), Route::DedicatedDirectHttps).unwrap()
+}
+
+fn req(url: &str) -> Request<'_> {
+    Request {
+        client: "app",
+        method: "GET",
+        raw_url: url,
+        adapter_url: url,
+        call_site: Some("invoice"),
+        unix_seconds: 123,
+    }
+}
+
+fn collect(d: &mut Diagnostics, g: &Guard, r: Request<'_>, ip: &str) -> Value {
+    let mut event = Value::Null;
+    let execution = d.execute(
+        g,
+        r,
+        |_| answers(&[ip]),
+        || Some(9),
+        |plan| {
+            let peer = plan.peer();
+            plan.connected(peer)?.before_send(g, Some(9))?;
+            Ok(("Authorization: Bearer marker", "marker-body"))
+        },
+        |report| {
+            event = serde_json::to_value(report)?;
+            Ok::<_, serde_json::Error>(())
+        },
+    );
+    assert_eq!(execution.audit, Ok(()));
+    assert!(!event.to_string().contains("marker"));
+    event
+}
+
+#[test]
+fn e01_minimal_report_and_normalized_public_origin() {
+    let mut d = Diagnostics::new(Labels {
+        clients: ["app".into()].into(),
+        call_sites: ["invoice".into()].into(),
+        public_origins: [API.into()].into(),
+    })
+    .unwrap();
+    let g = guard("report_only");
+    let report = collect(
+        &mut d,
+        &g,
+        req("HTTPS://API.EXAMPLE:443/marker-path?token=marker"),
+        PUBLIC,
+    );
+    assert_eq!(
+        report,
+        json!({
+            "schema_version":1,"policy_version":"test","unix_seconds":123,"mode":"report_only",
+            "client":"app","call_site":"invoice","method":"GET","destination":{"public_origin":API},
+            "internal_exception":false,"policy_decision":{"verdict":"allow","reason":"explicit_allow","rule_ids":["one"]},
+            "guard_decision":"pass","action":"send","outcome":"sent","notification":"none"
+        })
+    );
+    let internal = collect(&mut d, &g, req(API), "10.1.1.2");
+    assert_eq!(internal["destination"], json!({"local_alias":"host-1"}));
+    assert_eq!(internal["internal_exception"], true);
+    assert_eq!(internal["outcome"], "sent");
+}
+
+#[test]
+fn e01_unknown_hosts_and_unregistered_metadata_never_appear() {
+    let mut d = Diagnostics::default();
+    let g = guard("discovery");
+    for url in [
+        "https://marker.example/first",
+        "https://MARKER.example:443/marker?marker",
+    ] {
+        let mut r = req(url);
+        r.client = "marker-client";
+        r.call_site = Some("marker-site");
+        r.method = "marker-method";
+        let event = collect(&mut d, &g, r, PUBLIC);
+        assert_eq!(event["destination"], json!({"local_alias":"host-1"}));
+        assert_eq!(event["method"], "UNKNOWN");
+        assert!(event["client"].is_null());
+        assert!(event.get("call_site").is_none());
+    }
+    let other = collect(&mut d, &g, req("https://marker.example:8443"), PUBLIC);
+    assert_eq!(other["destination"], json!({"local_alias":"host-2"}));
+    let invalid = collect(
+        &mut d,
+        &g,
+        req("https://marker:marker@api.example/marker"),
+        PUBLIC,
+    );
+    assert_eq!(invalid["destination"], "unknown");
+    assert_eq!(invalid["guard_decision"], "not_run");
+    assert_eq!(invalid["action"], "block");
+    assert_eq!(invalid["policy_decision"]["reason"], "invalid_url");
+    assert!(
+        Diagnostics::new(Labels {
+            public_origins: ["https://api.example/marker".into()].into(),
+            ..Labels::default()
+        })
+        .is_err()
+    );
+}
+
+#[test]
+fn e02_audit_loss_is_counted_separately_and_never_retries() {
+    let mut d = Diagnostics::default();
+    let g = guard("enforce");
+    let mut attempts = 0;
+    for (i, result) in [Ok(200), Err(DeliveryUnknown), Err(ConnectionFailed)]
+        .into_iter()
+        .enumerate()
+    {
+        let execution = d.execute(
+            &g,
+            req(API),
+            |_| answers(&[PUBLIC]),
+            || None,
+            |_| {
+                attempts += 1;
+                result
+            },
+            |_| Err("marker-write-error"),
+        );
+        assert_eq!(execution.result, result);
+        assert_eq!(execution.audit, Err(AuditFailed));
+        assert_eq!(d.dropped(), (i + 1) as u64);
+        assert_eq!(attempts, i + 1);
+    }
+    let execution: Execution<()> = d.execute(
+        &g,
+        req("https://other.example"),
+        |_| panic!(),
+        || None,
+        |_| panic!(),
+        |event| {
+            assert!(event.guard_decision == GuardDecision::NotRun);
+            assert_eq!(event.notification, Notification::PolicyViolation);
+            Err("marker")
+        },
+    );
+    assert_eq!(execution.result, Err(NoMatch));
+    assert_eq!(execution.audit, Err(AuditFailed));
+    assert_eq!(d.dropped(), 4);
+}
+
+#[test]
+fn guard_precedes_policy_alert_and_retains_resolved_rule_ids() {
+    let config = json!({
+        "schema_version":1,"policy_version":"v1","mode":"report_only",
+        "rules":[{"id":"deny-ip","client":"app","effect":"deny","origin":API,"methods":["GET"],"ips":["127.0.0.0/8"]}]
+    });
+    let g = Guard::new(
+        Policy::parse_schema(&config.to_string())
+            .unwrap()
+            .compile()
+            .unwrap(),
+        org(API),
+        Route::DedicatedDirectHttps,
+    )
+    .unwrap();
+    let event = collect(&mut Diagnostics::default(), &g, req(API), "127.0.0.1");
+    assert_eq!(
+        event["policy_decision"],
+        json!({"verdict":"deny","reason":"explicit_deny","rule_ids":["deny-ip"]})
+    );
+    assert_eq!(
+        event["guard_decision"],
+        json!({"block":"address_forbidden"})
+    );
+    assert_eq!(event["notification"], "guard_blocked");
+    assert_eq!(event["outcome"], "not_sent");
+}
+
+#[test]
+fn mode_changes_enforcement_only_and_never_disables_guard() {
+    for mode in ["discovery", "report_only", "enforce"] {
+        let g = guard(mode);
+        let mut d = Diagnostics::default();
+        let event = collect(&mut d, &g, req("https://unlisted.example"), PUBLIC);
+        assert_eq!(
+            event["policy_decision"],
+            json!({"verdict":"deny","reason":"no_match","rule_ids":[]})
+        );
+        assert_eq!(event["action"] == "send", mode != "enforce");
+        assert_eq!(
+            event["notification"] == "policy_violation",
+            mode != "discovery"
+        );
+        let blocked = collect(&mut d, &g, req(API), "169.254.169.254");
+        assert_eq!(blocked["notification"], "guard_blocked");
+        assert_eq!(blocked["action"], "block");
+        assert_eq!(blocked["policy_decision"]["verdict"], "allow");
+    }
+}
