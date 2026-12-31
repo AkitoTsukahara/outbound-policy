@@ -35,7 +35,12 @@ class EvaluatorCheckTest : BasePlatformTestCase() {
             assertEquals(CheckResult.UNKNOWN, EvaluatorCheck.run(script.toString()))
             val decisions = checkNotNull(javaClass.getResourceAsStream("fixtures/billing-decisions.json"))
                 .bufferedReader().use { it.readText().trim() }
-            for (versions in listOf("", "\"version\":\"0.0.0\",\"core\":\"0.0.0\",")) {
+            val version = checkNotNull(javaClass.getResourceAsStream("cli-version.txt")).bufferedReader().use { it.readText().trim() }
+            for (versions in listOf(
+                "", """"version":"0.0.0","core":"0.0.0",""",
+                """"version":["$version"],"core":"$version",""",
+                """"version":"$version","core":["$version"],"""
+            )) {
                 write("""cat >/dev/null; echo '{${versions}"decisions":$decisions}'""")
                 assertEquals(CheckResult.UNKNOWN, EvaluatorCheck.run(script.toString()))
             }

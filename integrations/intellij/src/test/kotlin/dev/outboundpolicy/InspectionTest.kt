@@ -42,13 +42,57 @@ class InspectionTest : BasePlatformTestCase() {
         assertTrue(issue.description.contains("UNKNOWN"))
     }
 
+    fun testWhitespacePolicy() {
+        myFixture.enableInspections(PolicyInspection())
+        myFixture.configureByText(POLICY, "   ")
+        assertTrue(myFixture.doHighlighting().any { it.description?.contains("invalid_schema") == true })
+    }
+
+    private fun addHttpTypes() {
+        myFixture.addFileToProject("java/lang/String.java", "package java.lang; public final class String {}")
+        myFixture.addFileToProject("java/net/URI.java",
+            "package java.net; public class URI { public static native URI create(java.lang.String url); }")
+        myFixture.addFileToProject("java/net/http/HttpRequest.java", """
+            package java.net.http;
+            public class HttpRequest {
+                public interface BodyPublisher {}
+                public static native Builder newBuilder(java.net.URI uri);
+                public interface Builder {
+                    Builder POST(BodyPublisher body);
+                    Builder GET();
+                    HttpRequest build();
+                }
+            }
+        """.trimIndent())
+    }
+
+    fun testUnresolvedBuilderAndBody() {
+        myFixture.addFileToProject(POLICY, resource("fixtures/billing.json"))
+        myFixture.enableInspections(JavaRequestInspection())
+        val source = """
+            // outbound-policy-client: billing
+            class Demo { void example() {
+                java.net.http.HttpRequest.newBuilder(java.net.URI.create("https://notify.example/v1/invoices")).POST(undefinedBody).build();
+            } }
+        """.trimIndent()
+        fun checkUnknown() {
+            myFixture.configureByText("Demo.java", source)
+            val issue = myFixture.doHighlighting().single { it.description?.startsWith("Outbound Policy") == true }
+            assertTrue(issue.description.contains("UNKNOWN") && issue.severity == HighlightSeverity.WEAK_WARNING)
+        }
+        checkUnknown()
+        addHttpTypes()
+        checkUnknown()
+    }
+
     fun testRequests() {
+        addHttpTypes()
         myFixture.addFileToProject(POLICY, resource("fixtures/billing.json"))
         myFixture.enableInspections(JavaRequestInspection())
         val source = """
             // outbound-policy-client: billing
             class Demo {
-              void example(String url) {
+              void example(String url, java.net.http.HttpRequest.BodyPublisher body) {
                 java.net.http.HttpRequest.newBuilder(java.net.URI.create("https://notify.example/v1/invoices")).POST(body).build();
                 java.net.http.HttpRequest.newBuilder(java.net.URI.create("https://notify.example/v1/secret")).GET().build();
                 java.net.http.HttpRequest.newBuilder(java.net.URI.create(url)).GET().build();
