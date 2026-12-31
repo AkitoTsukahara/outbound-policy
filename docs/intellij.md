@@ -28,6 +28,22 @@ cd integrations/intellij
 2. CLI は同じソース版から別にビルドし、他の利用者やプロジェクトが書き換えられない場所に置きます。Help の Edit Custom VM Options で `-Doutbound.policy.cli=/absolute/path/to/outbound-policy` を 1 行追加して再起動します。
 3. Tools メニューの診断で結果を確認します。ZIP に CLI は含まれません。設定を省略しても CLI を自動検索・ダウンロードしません。
 
+### CLI の導入と切り戻し
+
+現在の入手経路はソースビルドです。プラグインと同じコミットで次を実行し、表示される `core` と `version` が両方とも `0.1.0` であることを確認してください。初回候補の対象は macOS と Linux の x86_64 です。
+
+```sh
+cargo build --release --locked -p outbound-policy-cli
+bin="$HOME/.local/lib/outbound-policy/0.1.0"
+mkdir -p "$bin"
+install -m 755 target/release/outbound-policy "$bin/outbound-policy"
+"$bin/outbound-policy" --json --version
+shasum -a 256 "$bin/outbound-policy"
+printf '%s\n' "-Doutbound.policy.cli=$bin/outbound-policy"
+```
+
+最終行を VM Options に設定します。版を更新する際は別のディレクトリに導入し、旧 ZIP と CLI を保管してください。問題があれば以前の ZIP と対応する絶対パスに戻し、再起動して自己診断します。開発版は同じ版番号でも応答形式が異なることがあるため、同一コミットの組で利用してください。バージョン照合は実行ファイルの真正性を保証しません。
+
 ## 設定を編集する
 
 JSON プラグインを有効にし、[設定例](../examples/billing.json) を `outbound-policy.json` という名前で開きます。二重引用符の中で基本補完を呼ぶと、設定項目名、mode や effect の値を選べます。重複したルール ID や不正なルールは該当のルールに、形式全体の不備はルートに表示されます。未保存の編集内容も検査対象です。
@@ -65,3 +81,17 @@ JDK を設定すると、最初の URL に `ALLOW candidate · explicit_allow ·
 3. 読み取り専用の一覧で送信・遮断件数、違反と下書きを確認します。例では notify.example の POST は前回許可されていたため新規違反です。同じクライアント、宛先、メソッドで前回も同種の違反があると継続違反です。通常ルール違反とガード拒否は別に集計します。
 
 期間の重複・逆順、収集率 100% 未満、記録の欠落や[比較条件](inventory.md#差分を違反の分類に使える条件)の不一致がある場合は新規・継続を区別しません。集計済みの JSON から元のリクエストは復元できません。出所を確認したファイルを使用してください。下書きは未承認で、パスや業務上の必要性の確認が必要です。プラグインはルールを追加せず、ファイルも保存しません。
+
+## 画面例
+
+同梱のテストデータを使って IntelliJ のテスト環境で描画した入力欄と比較結果です。実際の配色や配置はテーマと画面サイズにより変わります。
+
+![今回と前回の設定、観測範囲、イベントを選択](images/idea-inputs.png)
+
+![送信先別の集計、未承認候補、新規違反](images/idea-comparison.png)
+
+## プライバシーとサポート
+
+- 信頼したプロジェクトで、検査する設定の本文、対象の Java リテラルから取り出した URL、または選択したレポートの入力を、指定したローカル CLI の標準入力に渡します。URL にはクエリなどの機密情報が含まれる場合があります。信頼できる実行ファイルだけを指定してください。
+- プラグインは検査用の入力や結果を独自に保存せず、外部サービスに送信しません。IDE 自体の保存・履歴・同期設定は別途確認してください。信頼していないプロジェクトでは設定と Java の検査、レポート閲覧を行いません。固定語の補完と、同梱した例だけで動く自己診断はプロジェクトの内容を CLI に渡しません。
+- [MIT ライセンス](../LICENSE) で提供します。一般の質問は [Issues](https://github.com/AkitoTsukahara/outbound-policy/issues)、脆弱性は [非公開の報告手順](../SECURITY.md) を利用してください。実際の設定や診断データを添付しないでください。

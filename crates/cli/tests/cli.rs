@@ -99,6 +99,8 @@ fn ide_checks_models_without_disclosing_inputs() {
     let policy = include_str!("../../../examples/billing.json");
     let request = json!({"op":"inspect","policy":policy,"observations":[{"client":"billing","method":"GET","raw_url":"https://notify.example/secret"}]});
     let response = run(&["ide"], &request.to_string(), 0);
+    assert_eq!(response["version"], env!("CARGO_PKG_VERSION"));
+    assert_eq!(response["core"], outbound_policy_core::VERSION);
     assert_eq!(response["decisions"][0]["reason"], "no_match");
     let invalid = json!({"op":"inspect","policy":policy.replace("https://notify.example","*"),"observations":[]});
     assert_eq!(

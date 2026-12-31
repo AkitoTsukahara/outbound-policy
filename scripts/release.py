@@ -125,6 +125,18 @@ def verify_ide(path):
             require(xml.findtext("version") == VERSION and xml.findtext("id") == "dev.outboundpolicy.idea",
                     "IDE archive metadata mismatch")
             require(plugin.read("META-INF/LICENSE") == Path("LICENSE").read_bytes(), "Missing IDE license")
+            require(plugin.read("dev/outboundpolicy/cli-version.txt").decode().strip() == VERSION,
+                    "Incorrect CLI version in plugin")
+            require(xml.findtext("name") == "Outbound Policy" and xml.findtext("change-notes")
+                    and plugin.read("META-INF/pluginIcon.svg"), "Incomplete Marketplace listing")
+            require(xml.find("idea-version").attrib == {"since-build": "261", "until-build": "261.*"},
+                    "Unexpected IDE range")
+            optional = {dep.text: dep.get("config-file") for dep in xml.findall("depends")
+                        if dep.get("optional") == "true"}
+            require(optional == {"com.intellij.java": "java.xml", "com.intellij.modules.json": "json.xml"},
+                    "Unexpected optional dependencies")
+            for descriptor in optional.values():
+                ET.fromstring(plugin.read("META-INF/" + descriptor))
             for name in ("billing.json", "billing-decisions.json", "observations.jsonl"):
                 src = Path("examples" if name == "billing.json" else "fixtures") / name
                 require(plugin.read("dev/outboundpolicy/fixtures/" + name) == src.read_bytes(),

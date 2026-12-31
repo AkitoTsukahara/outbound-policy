@@ -122,7 +122,7 @@ pub(super) fn respond(out: &mut impl Write) -> Result<u8, Error> {
         return Err(Error::Input("ide_invalid"));
     }
     let query: Query = serde_json::from_slice(&bytes).map_err(|_| Error::Input("ide_invalid"))?;
-    let reply = match query {
+    let mut reply = match query {
         Query::Inspect {
             policy,
             observations,
@@ -136,6 +136,8 @@ pub(super) fn respond(out: &mut impl Write) -> Result<u8, Error> {
             json!({"report": review(current.load()?,previous.map(Period::load).transpose()?)})
         }
     };
+    reply["version"] = env!("CARGO_PKG_VERSION").into();
+    reply["core"] = outbound_policy_core::VERSION.into();
     render(out, &reply, String::new, true)?;
     Ok(0)
 }

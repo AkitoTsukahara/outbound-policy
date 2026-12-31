@@ -99,6 +99,27 @@ class InspectionTest : BasePlatformTestCase() {
         val result = checkNotNull(Bridge.review(current, old))
         assertTrue(result.contains("新規違反  policy  billing  https://notify.example  POST"))
         assertTrue(result.contains("未承認・パス要確認"))
+        System.getProperty("outbound.preview")?.let { directory ->
+            val files = listOf(2, 1).flatMap { i ->
+                listOf("policy-$i.json", "scope-$i.json", "events-$i.jsonl").map {
+                    myFixture.addFileToProject("inventory/$it", resource("/inventory/$it")).virtualFile
+                }
+            }
+            val picker = ReportPicker(project, files)
+            val dialog = ReportDialog(project, result)
+            try {
+                val form = picker.createCenterPanel()
+                form.components.filterIsInstance<javax.swing.JComboBox<*>>().forEachIndexed { i, box ->
+                    box.selectedIndex = i + 1
+                }
+                assertEquals(files, picker.selected)
+                renderPanel(form, directory, "inputs", 760, 230)
+                renderPanel(dialog.createCenterPanel(), directory, "comparison", 840, 238)
+            } finally {
+                picker.close(1)
+                dialog.close(1)
+            }
+        }
         val overlap = checkNotNull(Bridge.review(current, current))
         assertTrue(overlap.contains("比較不能") && overlap.contains("OverlappingWindows"))
         fun sample(period: Period) = Period(period.policy,
@@ -113,5 +134,25 @@ class InspectionTest : BasePlatformTestCase() {
         val next = Period(current.policy, scope = current.scope.replace("300", "400").replace("200", "300"),
             data = current.data.replace("290", "390").replace("270", "370").replace("210", "310"))
         assertTrue(Bridge.review(next, current)?.contains("継続違反") == true)
+    }
+
+    private fun renderPanel(panel: javax.swing.JComponent, directory: String, name: String, w: Int, h: Int) {
+        fun layout(parent: java.awt.Container) {
+            parent.doLayout()
+            parent.components.filterIsInstance<java.awt.Container>().forEach(::layout)
+        }
+        panel.setSize(w, h)
+        layout(panel)
+        val image = java.awt.image.BufferedImage(2 * w, 2 * h, java.awt.image.BufferedImage.TYPE_INT_RGB)
+        val g = image.createGraphics()
+        try {
+            g.scale(2.0, 2.0)
+            g.color = panel.background
+            g.fillRect(0, 0, w, h)
+            panel.printAll(g)
+        } finally {
+            g.dispose()
+        }
+        javax.imageio.ImageIO.write(image, "png", java.io.File(directory, "$name.png"))
     }
 }
