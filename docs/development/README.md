@@ -40,3 +40,16 @@ cargo test --workspace --locked
 ## CI の依存関係
 
 GitHub Actions では GitHub 提供の [checkout v7](https://github.com/actions/checkout/blob/v7/LICENSE)、[setup-node v7](https://github.com/actions/setup-node/blob/v7/LICENSE)、[setup-java v6](https://github.com/actions/setup-java/blob/v6/LICENSE) を使う。いずれも MIT ライセンスで、配布物には同梱しない。Gradle Wrapper と Kotlin の版と帰属は [IntelliJ 開発手順](intellij.md) に記載する。
+
+## GitHub Pages
+
+[サイト](https://akitotsukahara.github.io/outbound-policy/) は `site/` を元に生成する。Rust stable と Python 3.9 以上で、ルートから次を実行し http://127.0.0.1:8000/ を開く。
+
+```sh
+python3 scripts/build-pages.py
+python3 -m http.server --bind 127.0.0.1 --directory target/pages 8000
+```
+
+生成時に CLI で24通りを評価し、請求通知の期待値と照合する。デモは同梱した結果を選択肢に応じて表示し、ブラウザーから試験用の送信先へ接続しない。設定例や選択肢を変える場合は HTML と生成スクリプトも合わせて確認する。
+
+[公開ワークフロー](../../.github/workflows/pages.yml) は PR で生成を試験し、main からだけ公開する。GitHub 提供の [upload-pages-artifact v5](https://github.com/actions/upload-pages-artifact/blob/v5/LICENSE) と [deploy-pages v5](https://github.com/actions/deploy-pages/blob/v5/LICENSE) は MIT ライセンスで、サイトには同梱しない。

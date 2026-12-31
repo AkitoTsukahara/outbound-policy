@@ -1,19 +1,21 @@
 # outbound-policy
 
-[日本語](README.md)
+[![CI](https://github.com/AkitoTsukahara/outbound-policy/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AkitoTsukahara/outbound-policy/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-186452)](LICENSE)
 
 Define which HTTP destinations each server-side client can use. Rules match a client ID, origin and method, with optional path and IP constraints. Use the offline evaluator to review requests, or route supported traffic through the dedicated Rust HTTPS client to enforce a policy.
+
+[Interactive demo](https://akitotsukahara.github.io/outbound-policy/?lang=en#playground) · [Rust](docs/rust.md) · [CLI](docs/cli.md) · [日本語](README.md)
 
 **0.1.0 is a source preview.** The npm package, Rust crates and IntelliJ plugin have not been published. The examples below use reserved hostnames and run without sending HTTP requests.
 
 ## Try a billing notification
 
-Install stable Rust and run these commands from the repository root.
+Install stable Rust and Git. Run the example from a fresh checkout.
 
 ```sh
-cargo build --locked -p outbound-policy-cli
-./target/debug/outbound-policy validate examples/billing-enforce.json
-./target/debug/outbound-policy --json evaluate examples/billing-enforce.json fixtures/observations.jsonl
+git clone https://github.com/AkitoTsukahara/outbound-policy.git
+cd outbound-policy
+cargo run --locked -p outbound-policy-core --example billing
 ```
 
 The [example policy](examples/billing-enforce.json) allows the billing client to POST to the invoice endpoint. The [input file](fixtures/observations.jsonl) contains two requests to the same URL.
@@ -23,9 +25,39 @@ The [example policy](examples/billing-enforce.json) allows the billing client to
 | POST | Allow | Matches the invoice-notification rule |
 | GET | Deny | No matching rule |
 
-The last command exits with code 1 because the second request was denied. Inspect the [expected JSON](fixtures/billing-decisions.json). Change the allowed method in a copy of the policy and run the evaluation again to see how the decisions change. Omitting a path constraint allows all paths on that origin.
+The [Rust example](crates/core/examples/billing.rs) evaluates both requests locally. Change the allowed method in examples/billing-enforce.json and run the evaluation again to see how the decisions change. Omitting a path constraint allows all paths on that origin.
 
-## Use the policy in your application
+## Add the Rust library
+
+With your app and this checkout in sibling directories, add the path dependency to your app’s Cargo.toml. Copy [billing-enforce.json](examples/billing-enforce.json) next to Cargo.toml, put the Rust code below in src/main.rs and run `cargo run`.
+
+```toml
+[dependencies]
+outbound-policy-core = { path = "../outbound-policy/crates/core" }
+```
+
+```rust
+use outbound_policy_core::{ConfigError, Policy, RequestObservation, Resolution};
+
+fn main() -> Result<(), ConfigError> {
+    let policy =
+        Policy::parse_schema(include_str!("../billing-enforce.json"))?.compile()?;
+    for method in ["POST", "GET"] {
+        let result = policy.evaluate(&RequestObservation {
+            client: "billing",
+            method,
+            raw_url: "https://notify.example/v1/invoices",
+            resolution: Resolution::NotRun,
+        });
+        println!("{method}  {:?}  {:?}", result.verdict, result.reason);
+    }
+    Ok(())
+}
+```
+
+Explicit denies take precedence. Missing matches are denied. Treat `Pending` and `Invalid` as unresolved. To block ordinary violations, use the dedicated HTTPS client in `enforce` mode. In `discovery` and `report_only`, requests that violate the policy may still be sent if the connection guard accepts them.
+
+## Other integrations
 
 - **Node.js 22 or later** — Follow the [source build steps](docs/integrations.md) and the [Node.js examples](packages/core/README.md). The offline evaluator returns a decision without opening a connection.
 - **JSON webhooks** — The [Node.js and PHP adapters](docs/integrations.md) launch a separate native sender. Use trusted absolute paths to the executable, profile and policy. A delivery status of `delivery_unknown` means the recipient may have received the request. Check before retrying.

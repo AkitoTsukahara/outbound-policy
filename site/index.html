@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>outbound-policy — HTTP 送信先のルールを Rust で定義する</title>
+<meta name="description" content="サーバーからの HTTP リクエストを、クライアント・宛先・メソッド・パスで判定する Rust ライブラリ。請求通知のサンプルで許可と拒否を試せます。">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<script src="demo.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<header>
+<nav class="wrap">
+<a class="brand" href="./"><img src="icon.svg" width="34" height="34" alt="">outbound-policy</a>
+<a class="jump" href="#playground" data-en="Playground">デモ</a>
+<a class="jump" href="#start" data-en="Get started">導入方法</a>
+<a class="jump" href="#modes" data-en="Modes">動作モード</a>
+<a id="lang" href="?lang=en" lang="en">English</a>
+<a class="github" href="https://github.com/AkitoTsukahara/outbound-policy">GitHub ↗</a>
+</nav>
+</header>
+<main>
+<div class="hero"><div class="wrap split">
+<div>
+<div class="kicker"><i></i> RUST LIBRARY <span>/</span> 0.1.0 PREVIEW</div>
+<h1><span data-en="Define where">外部への通信に、</span><br><em data-en="requests can go.">明確なルールを。</em></h1>
+<p data-en="Set destinations, methods and paths for each HTTP client. Review requests offline or enforce the rules with a dedicated HTTPS client.">HTTP クライアントごとに、許可する宛先・メソッド・パスを定義。送信前の判定から、専用 HTTPS クライアントでの通信制御までを支えます。</p>
+<div class="buttons"><a class="primary" href="#playground"><span data-en="Try a request">判定を試す</span> ↓</a><a href="#start"><span data-en="Get started">導入ガイド</span> →</a></div>
+</div>
+<img class="route" src="route.svg" alt="billing → POST /v1/invoices ALLOW, GET /v1/invoices DENY" width="590" height="420">
+</div></div>
+<section class="wrap" id="playground">
+<div class="kicker">01 &nbsp; / &nbsp; PLAYGROUND</div>
+<h2 data-en="Which requests are allowed?">どのリクエストが通る？</h2>
+<p data-en="Only billing may POST to the invoice endpoint. Change a field to compare decisions from the Rust CLI. No request is sent.">請求通知の POST だけを許可する設定です。入力を切り替えて、Rust CLI が返した判定を比較できます。実際の送信は行いません。</p>
+<div class="lab">
+<div class="controls">
+<div class="bar"><strong data-en="Request">リクエスト</strong><button id="reset" data-en="Reset">初期値に戻す</button></div>
+<form id="request">
+<label>Client<select name="client"><option>billing</option><option>analytics</option></select></label>
+<label>Method<select name="method"><option>POST</option><option>GET</option><option>DELETE</option></select></label>
+<label>Origin<select name="origin"><option>https://notify.example</option><option>https://other.example</option></select></label>
+<label>Path<select name="path"><option>/v1/invoices</option><option>/v1/invoices/</option></select></label>
+</form>
+<div id="decision" role="status" aria-live="polite" aria-atomic="true"><b></b><code></code><p></p></div>
+</div>
+<div class="codebox"><div class="bar"><span>billing-enforce.json</span><button data-copy="policy" data-en="Copy">コピー</button></div><pre><code id="policy"></code></pre></div>
+</div>
+<noscript>JavaScript を有効にするとサンプルの判定を切り替えられます。</noscript>
+<p class="hint" data-en="Allow means the policy matched. The HTTPS client also checks DNS, destination IP, the connected peer and TLS.">ALLOW は通常ルールでの許可です。専用クライアントではさらに名前解決、宛先 IP、接続先の一致、TLS を確認します。</p>
+</section>
+<div class="pale"><section class="wrap" id="start">
+<div class="kicker">02 &nbsp; / &nbsp; QUICKSTART</div>
+<h2 data-en="Run the example locally">手元で試す</h2>
+<p data-en="This preview builds from source. Choose the tool that fits your workflow.">現在はソースから導入できるプレビュー版です。使いたい環境を選んでください。</p>
+<div class="switch" role="group" aria-label="Environment">
+<button aria-pressed="true">Rust</button><button aria-pressed="false">CLI</button><button aria-pressed="false">Node.js</button><button aria-pressed="false">PHP</button><button aria-pressed="false">IntelliJ IDEA</button>
+</div>
+<div id="guide" aria-live="polite">
+<p id="needs"></p>
+<div class="codebox"><div class="bar"><span>Terminal</span><button data-copy="command" data-en="Copy">コピー</button></div><pre><code id="command"></code></pre></div>
+<p id="expected"></p>
+<a id="more"></a>
+</div>
+</section></div>
+<section class="wrap" id="modes">
+<div class="kicker">03 &nbsp; / &nbsp; ENFORCEMENT</div>
+<h2 data-en="From observation to enforcement">観測から遮断まで</h2>
+<p data-en="How the dedicated Rust client handles a policy violation when the connection guard permits the destination.">専用 Rust クライアントで、接続ガードを通過できる宛先に通常ルール違反があった場合の動作です。</p>
+<div class="modes">
+<article><code>discovery</code><h3 data-en="Discover">送信先を把握する</h3><p data-en="Send the request and record the decision. Review observed destinations before writing rules.">送信して判定を記録。実際に使われた宛先を棚卸しし、許可ルールの候補を確認します。</p></article>
+<article><code>report_only</code><h3 data-en="Report">違反を通知する</h3><p data-en="Send the request and notify on violations. Check for missing rules before enforcement.">送信を続けながら違反を通知。必要な通信がルールから漏れていないか確認します。</p></article>
+<article><code>enforce</code><h3 data-en="Enforce">違反を遮断する</h3><p data-en="Stop the request before sending and report the violation. Required for JSON webhooks.">違反を送信前に止めて通知。固定宛先の JSON Webhook にはこのモードを使います。</p></article>
+</div>
+<p class="hint" data-en="Only traffic routed through the dedicated client is controlled. It supports direct HTTPS over HTTP/1.1. Existing fetch or Guzzle calls are unaffected.">制御対象は専用クライアントを通る HTTPS 直結・HTTP/1.1 の通信です。既存の fetch や Guzzle の通信には影響しません。</p>
+</section>
+</main>
+<footer><div class="wrap"><strong>outbound-policy</strong>
+<a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/THREAT_MODEL.md" data-en="Limits">保護範囲</a>
+<a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/SECURITY.md">Security</a>
+<a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/LICENSE">MIT License</a>
+</div></footer>
+</body>
+</html>
