@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import tempfile
 import xml.etree.ElementTree as ET
 import zipfile
 
@@ -125,6 +126,18 @@ def verify_ide(path):
             require(xml.findtext("version") == VERSION and xml.findtext("id") == "dev.outboundpolicy.idea",
                     "IDE archive metadata mismatch")
             require(plugin.read("META-INF/LICENSE") == Path("LICENSE").read_bytes(), "Missing IDE license")
+            require(plugin.read("dev/outboundpolicy/cli-version.txt").decode().strip() == VERSION,
+                    "Incorrect CLI version in plugin")
+            require(xml.findtext("name") == "Outbound Policy" and xml.findtext("change-notes")
+                    and plugin.read("META-INF/pluginIcon.svg"), "Incomplete Marketplace listing")
+            require(xml.find("idea-version").attrib == {"since-build": "261", "until-build": "261.*"},
+                    "Unexpected IDE range")
+            optional = {dep.text: dep.get("config-file") for dep in xml.findall("depends")
+                        if dep.get("optional") == "true"}
+            require(optional == {"com.intellij.java": "java.xml", "com.intellij.modules.json": "json.xml"},
+                    "Unexpected optional dependencies")
+            for descriptor in optional.values():
+                ET.fromstring(plugin.read("META-INF/" + descriptor))
             for name in ("billing.json", "billing-decisions.json", "observations.jsonl"):
                 src = Path("examples" if name == "billing.json" else "fixtures") / name
                 require(plugin.read("dev/outboundpolicy/fixtures/" + name) == src.read_bytes(),
@@ -139,31 +152,86 @@ def native_notices(destination):
     notices(host_target(), ["outbound-policy-cli", "outbound-policy-webhook"], destination)
 
 
-def bundle():
-    subprocess.run(["cargo", "build", "--locked", "--release", "-p", "outbound-policy-cli",
-                    "-p", "outbound-policy-webhook"], check=True)
-    subprocess.run(["scripts/build-node.sh"], check=True)
-    host = host_target()
-    cli = TARGET / "release/outbound-policy"
-    require(json.loads(output(cli, "--version", "--json")) == {"version": VERSION, "core": VERSION},
-            "CLI or core version mismatch")
-    # Gradle uses a separate SDK, so a successful test/build is a prerequisite.
-    plugin = IDE / f"build/distributions/outbound-policy-idea-{VERSION}.zip"
-    verify_ide(plugin)
-    commit = output("git", "rev-parse", "--short=12", "HEAD")
-    stage = TARGET / "candidates" / f"{VERSION}-{commit}-{host}"
-    stage.mkdir(parents=True, exist_ok=False)
-    shutil.copy(plugin, stage)
+def smoke_native(folder):
+    cli = folder / "outbound-policy"
+    hook = folder / "outbound-policy-webhook"
+    versions = {"version": VERSION, "core": VERSION}
+    require(json.loads(output(cli, "--json", "--version")) == versions, "CLI version mismatch")
+    require(json.loads(output(hook, "--version")) == dict(versions, protocol_version=1),
+            "Webhook version mismatch")
+
+    def invoke(args, payload, code):
+        result = subprocess.run(args, cwd=folder, input=payload, text=True, capture_output=True, timeout=15)
+        require(result.returncode == code, "Unexpected exit code for " + args[0].name)
+        return json.loads(result.stdout)
+
+    policy = ROOT / "examples/billing-enforce.json"
+    data = (ROOT / "fixtures/observations.jsonl").read_text()
+    expected = json.loads((ROOT / "fixtures/billing-decisions.json").read_text())
+    require(invoke([cli, "--json", "evaluate", policy, "-"], data, 1) == expected, "CLI decisions")
+    query = dict(op="inspect", policy=policy.read_text(), observations=[json.loads(x) for x in data.splitlines()])
+    require(invoke([cli, "--json", "ide"], json.dumps(query), 0) == dict(versions, decisions=expected),
+            "IDE protocol mismatch")
+    reply = invoke([hook, "post-json", ROOT / "fixtures/webhook.json",
+                    ROOT / "fixtures/webhook-policy.json"], "{}", 1)
+    require(reply["error"] == "address_forbidden" and reply["status"] is None
+            and reply["event"]["outcome"] == "not_sent", "Expected offline Webhook rejection")
+
+
+def native_archive(stage, host):
     native_notices(stage / "THIRD_PARTY.txt")
-    with tarfile.open(stage / f"outbound-policy-{VERSION}-{host}.tar.gz", "w:gz") as archive:
-        for path in [cli, TARGET / "release/outbound-policy-webhook", Path("LICENSE"),
-                     Path("SECURITY.md"), Path("integrations/php/Webhook.php"), stage / "THIRD_PARTY.txt"]:
-            archive.add(path, arcname=path.name)
-    name = output("npm", "pack", "--silent", "--offline", "--ignore-scripts",
-                  "--pack-destination", stage, cwd=NODE)
-    verify_npm(stage / name)
+    binaries = [TARGET / host / "release" / name for name in ("outbound-policy", "outbound-policy-webhook")]
+    files = binaries + [Path("LICENSE"), Path("SECURITY.md"), Path("integrations/php/Webhook.php"),
+                        stage / "THIRD_PARTY.txt"]
+    name = stage / f"outbound-policy-{VERSION}-{host}.tar.gz"
+    with tarfile.open(name, "w:gz") as archive:
+        for path in files:
+            require(path.is_file() and not path.is_symlink(), "Expected regular file " + path.name)
+            entry = archive.gettarinfo(str(path), arcname=path.name)
+            entry.uname = entry.gname = ""
+            entry.uid = entry.gid = entry.mtime = 0
+            entry.mode = 0o755 if path in binaries else 0o644
+            with path.open("rb") as source:
+                archive.addfile(entry, source)
+    with tempfile.TemporaryDirectory() as scratch, tarfile.open(name) as archive:
+        require(archive.getnames() == [p.name for p in files], "Unexpected native files")
+        for path in files:
+            member = archive.getmember(path.name)
+            require(member.isfile() and member.mode == (0o755 if path in binaries else 0o644),
+                    "Invalid native entry")
+            data = archive.extractfile(member).read()
+            require(data == path.read_bytes(), "Stale native file")
+            dest = Path(scratch) / path.name
+            dest.write_bytes(data)
+            dest.chmod(member.mode)
+        smoke_native(Path(scratch))
+
+
+def bundle(native_only=False):
+    host = host_target()
+    require(host == os.getenv("EXPECTED_HOST", host), "Runner architecture mismatch")
+    cargo_home = Path(os.getenv("CARGO_HOME", Path.home() / ".cargo")).resolve()
+    env = os.environ.copy()
+    flags = env.get("CARGO_ENCODED_RUSTFLAGS", "").split("\x1f") if "CARGO_ENCODED_RUSTFLAGS" in env else env.get("RUSTFLAGS", "").split()
+    flags.extend([f"--remap-path-prefix={ROOT}=/workspace", f"--remap-path-prefix={cargo_home}=/cargo"])
+    env["CARGO_ENCODED_RUSTFLAGS"] = "\x1f".join(flags)
+    subprocess.run(["cargo", "build", "--locked", "--release", "--target", host,
+                    "-p", "outbound-policy-cli", "-p", "outbound-policy-webhook"], check=True, env=env)
+    commit = output("git", "rev-parse", "--short=12", "HEAD")
+    stage = TARGET / ("native-candidates" if native_only else "candidates") / f"{VERSION}-{commit}-{host}"
+    stage.mkdir(parents=True, exist_ok=False)
+    native_archive(stage, host)
+    if not native_only:
+        subprocess.run(["scripts/build-node.sh"], check=True)
+        plugin = IDE / f"build/distributions/outbound-policy-idea-{VERSION}.zip"
+        verify_ide(plugin)
+        shutil.copy(plugin, stage)
+        name = output("npm", "pack", "--silent", "--offline", "--ignore-scripts",
+                      "--pack-destination", stage, cwd=NODE)
+        verify_npm(stage / name)
     sums = [f"{hashlib.sha256(f.read_bytes()).hexdigest()}  {f.name}" for f in sorted(stage.iterdir())]
     (stage / "SHA256SUMS").write_text("\n".join(sums) + "\n")
+    subprocess.run(["shasum", "-a", "256", "-c", "SHA256SUMS"], cwd=stage, check=True)
     print(stage)
 
 
@@ -176,9 +244,11 @@ if __name__ == "__main__":
     elif sys.argv[1:] == ["native"]:
         TARGET.mkdir(exist_ok=True, parents=True)
         native_notices(TARGET / "THIRD_PARTY.txt")
+    elif sys.argv[1:] == ["native-bundle"]:
+        bundle(native_only=True)
     elif sys.argv[1:] == ["bundle"]:
         bundle()
     elif sys.argv[1:] == ["ide"]:
         verify_ide(IDE / f"build/distributions/outbound-policy-idea-{VERSION}.zip")
     elif sys.argv[1:]:
-        raise SystemExit("Usage: release.py [wasm|npm ARCHIVE|native|ide|bundle]")
+        raise SystemExit("Usage: release.py [wasm|npm ARCHIVE|native|native-bundle|ide|bundle]")

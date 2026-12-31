@@ -8,7 +8,7 @@
 |---|---|---|
 | npm | 仮称 `@outbound-policy/core`。同一版の Rust コアを含む Wasm、JS、型、MIT と帰属。Webhook は別置きの実行ファイルが必要 | スコープの所有・公開権限、名称、README、同梱物と Node 22 以降での導入を確認。初回公開承認まで private を維持 |
 | CLI | OS・CPU 別の tar.gz に Rust コアをリンクした評価 CLI と Webhook、PHP ラッパー、ライセンス、報告手順を収録 | 各機種で実行・権限・署名・配布先を検証。GitHub Releases を候補とし、SHA-256 と対象環境を併記 |
-| IntelliJ IDEA | `dev.outboundpolicy.idea` の ZIP に JVM クラス、固定例、MIT を同梱。CLI は別の同一版を絶対パスで指定する。IDE 内から自動取得しない | Marketplace の ID・表示名・ベンダー権限・説明・署名を確認。Plugin Verifier と実際の対象 IDE で ZIP 導入、権限、キャンセル、互換性を確認 |
+| IntelliJ IDEA | `dev.outboundpolicy.idea` の ZIP に JVM クラス、固定例、MIT を同梱。CLI は別の同一版を絶対パスで指定する。IDE 内から自動取得しない | [Marketplace の提出手順](marketplace.md) で ID・表示名・ベンダー権限・説明・署名を確認。Plugin Verifier と実際の対象 IDE で ZIP 導入、権限、キャンセル、互換性を確認 |
 | crates.io | 全 crate で publish = false | 現時点では配布しない。採用時はパッケージ名・所有権、パス依存の版指定と依存順、各 crate のライセンスとパッケージ内容を別途確認 |
 
 Rust、npm、Gradle は当面同じバージョンにそろえる。スキーマ版と利用者の policy_version は別管理。バージョン変更時は検査対象のマニフェスト、導入例と期待するファイル名をまとめて更新する。自己診断の成功だけでは全 API の互換性は保証されない。
@@ -45,3 +45,15 @@ python3 scripts/release.py bundle
 2. 必要な公開フラグ変更は別 PR とし、変更後のコミットで全試験、梱包、署名とハッシュ照合をやり直す。検証済みコミットに版タグを付け、変更内容・制限・移行方法を用意する。
 3. CLI を対象別に配布し、npm は対象の tgz で dry-run と内容の照合後に承認済みのスコープで公開する。IDE は署名済み ZIP を承認済みベンダーから提出する。各チャネルの配布物を新規環境で取得し、版・ハッシュ・共有例を再確認する。
 4. 異常時は後続の公開を停止する。配布ページに影響範囲と直前の検証済み版を記載し、npm の問題版は非推奨にする。IDE は配布停止を依頼する。同じ版の差し替えを避け、修正版を新しい番号で検証する。機密性の高い報告は [SECURITY.md](../../SECURITY.md) に従う。
+
+## CLI と Webhook だけを検証する
+
+クリーンなコミットで Rust stable、Python 3.9 以上、Git、shasum を用意し、ルートで次を実行する。Node.js、JDK、IDE は不要。
+
+```sh
+python3 scripts/release.py native-bundle
+```
+
+出力は `target/native-candidates/<版>-<コミット>-<ホスト>/`。別の候補を上書きしない。同じコミットで再試験するときは空の CARGO_TARGET_DIR を指定する。対象ホストでビルドし、空のディレクトリに展開して両実行ファイルの版、公開例の判定、IDE プロトコル、Webhook の送信前拒否を確認する。接続試験は Linux の隔離ジョブで別に行う。
+
+PR と main の CI は Linux x86_64 と macOS arm64 でホストを照合し、ハッシュをログに残す。macOS x86_64 はローカルで同じ手順を使う。CI の一時ファイルは配布しない。arm64 の検証対象はネイティブ実行ファイルに限る。正式な配布には別途署名・帰属の確認が必要。

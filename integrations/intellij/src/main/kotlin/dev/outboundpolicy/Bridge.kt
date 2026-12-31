@@ -27,8 +27,17 @@ internal object Bridge {
         query(mapOf("op" to "review", "current" to current, "previous" to previous))
             ?.get("report")?.takeIf { it.isJsonPrimitive }?.asString
 
-    private fun query(input: Any): JsonObject? {
-        val cli = System.getProperty("outbound.policy.cli") ?: return null
+    val expectedVersion by lazy {
+        javaClass.getResourceAsStream("cli-version.txt")?.bufferedReader()?.use { it.readText().trim() }
+    }
+
+    internal fun query(
+        input: Any,
+        cli: String? = CliSettings.current(),
+        timeoutMs: Long = 5000,
+        cancelled: () -> Boolean = { false }
+    ): JsonObject? {
+        if (cli.isNullOrBlank() || cancelled()) return null
         try {
             val path = Path.of(cli)
             if (!path.isAbsolute || !Files.isRegularFile(path) || !Files.isExecutable(path)) return null
@@ -45,14 +54,20 @@ internal object Bridge {
                 val start = System.nanoTime()
                 do {
                     ProgressManager.checkCanceled()
-                    if (System.nanoTime() - start > 5_000_000_000L) return null
+                    if (cancelled() || System.nanoTime() - start >= TimeUnit.MILLISECONDS.toNanos(timeoutMs)) return null
                 } while (!child.waitFor(20, TimeUnit.MILLISECONDS))
                 if (child.exitValue() != 0) return null
                 write.get(250, TimeUnit.MILLISECONDS)
                 val result = read.get(250, TimeUnit.MILLISECONDS)
                 if (result.size > 2_000_000) return null
                 ProgressManager.checkCanceled()
-                return JsonParser.parseString(result.toString(Charsets.UTF_8)).asJsonObject
+                val reply = JsonParser.parseString(result.toString(Charsets.UTF_8)).asJsonObject
+                val version = expectedVersion?.takeIf { it.isNotBlank() } ?: return null
+                fun matches(key: String): Boolean {
+                    val value = reply.get(key) ?: return false
+                    return value.isJsonPrimitive && value.asJsonPrimitive.isString && value.asString == version
+                }
+                return reply.takeIf { !cancelled() && matches("version") && matches("core") }
             } finally {
                 if (child.isAlive) child.destroyForcibly()
             }

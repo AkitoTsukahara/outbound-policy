@@ -3,6 +3,7 @@ package dev.outboundpolicy
 import com.google.gson.JsonElement
 import com.intellij.codeInspection.*
 import com.intellij.ide.trustedProjects.TrustedProjects
+import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.vfs.VFileProperty
 import com.intellij.psi.*
 import com.intellij.psi.util.InheritanceUtil
@@ -13,22 +14,22 @@ private data class Candidate(val location: PsiElement, val request: Observation?
 private val marker = Regex("""// outbound-policy-client: ([A-Za-z0-9._-]{1,64})""")
 private val sdkCalls = setOf("get", "post", "put", "delete", "patch", "request", "send", "sendAsync", "execute", "fetch")
 
+private fun PsiMethodCallExpression.canResolve() = !project.isDefault && !DumbService.isDumb(project)
+
 private fun PsiMethodCallExpression.isCollectionAccess(): Boolean {
-    if (project.isDefault) return false
+    if (!canResolve()) return false
     val owner = resolveMethod()?.containingClass ?: return false
     return InheritanceUtil.isInheritor(owner, "java.util.Map") ||
         InheritanceUtil.isInheritor(owner, "java.util.List")
 }
 
 private fun PsiMethodCallExpression.ownerIs(name: String): Boolean {
-    val qualifier = methodExpression.qualifierExpression ?: return false
-    // The IDE's default project has no index for Java resolution.
-    if (project.isDefault) return qualifier.text == name
-    val resolved = resolveMethod()
-    if (resolved != null) return resolved.containingClass?.qualifiedName == name
-    // Fully qualified syntax can also be checked in source-only projects.
-    return qualifier.text == name
+    if (!canResolve()) return false
+    val resolution = resolveMethodGenerics()
+    return resolution.isValidResult && (resolution.element as? PsiMethod)?.containingClass?.qualifiedName == name
 }
+
+private const val HTTP_BUILDER = "java.net.http.HttpRequest.Builder"
 
 private fun extract(builder: PsiMethodCallExpression, client: String): Candidate {
     val fallback = Candidate(builder.methodExpression.referenceNameElement ?: builder)
@@ -39,14 +40,17 @@ private fun extract(builder: PsiMethodCallExpression, client: String): Candidate
     val raw = (expression as? PsiLiteralExpression)?.value as? String ?: return Candidate(expression)
     val reference = builder.parent as? PsiReferenceExpression ?: return Candidate(expression)
     val next = reference.parent as? PsiMethodCallExpression ?: return Candidate(expression)
+    if (!next.ownerIs(HTTP_BUILDER)) return Candidate(expression)
     val method = when (reference.referenceName) {
         "build" -> if (next.argumentList.expressionCount == 0) "GET" else return Candidate(expression)
         "GET", "DELETE", "POST", "PUT" -> {
             val verb = reference.referenceName ?: return Candidate(expression)
             val count = if (verb == "POST" || verb == "PUT") 1 else 0
             val end = next.parent as? PsiReferenceExpression
-            if (next.argumentList.expressionCount != count || end?.referenceName != "build" ||
-                (end.parent as? PsiMethodCallExpression)?.argumentList?.expressionCount != 0) return Candidate(expression)
+            val build = end?.parent as? PsiMethodCallExpression ?: return Candidate(expression)
+            if (next.argumentList.expressionCount != count || next.argumentList.expressions.any { it.type == null } ||
+                end.referenceName != "build" || build.argumentList.expressionCount != 0 ||
+                !build.ownerIs(HTTP_BUILDER)) return Candidate(expression)
             verb
         }
         else -> return Candidate(expression)

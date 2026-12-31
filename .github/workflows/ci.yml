@@ -6,7 +6,7 @@ jobs:
   core:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
       - run: python3 scripts/release.py
       - run: cargo +stable fmt --all --check
@@ -18,7 +18,7 @@ jobs:
   bindings:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -47,12 +47,33 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
-      - run: cargo build --locked -p outbound-policy-cli
+      - run: scripts/check-idea-cli.sh
       - working-directory: integrations/intellij
-        run: ./gradlew --no-daemon -PpolicyCli="$GITHUB_WORKSPACE/target/debug/outbound-policy" test buildPlugin
+        run: ./gradlew --no-daemon -PpolicyCli="$GITHUB_WORKSPACE/target/release/outbound-policy" test buildPlugin
       - run: python3 scripts/release.py ide
+  native-candidate:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            host: x86_64-unknown-linux-gnu
+          - runner: macos-15
+            host: aarch64-apple-darwin
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    env:
+      EXPECTED_HOST: ${{ matrix.host }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal
+      - name: Package and test extracted native binaries
+        run: python3 scripts/release.py native-bundle
+      - name: Record candidate digests
+        run: cat target/native-candidates/*/SHA256SUMS
