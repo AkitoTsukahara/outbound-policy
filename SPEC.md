@@ -141,3 +141,7 @@ MVP はライブラリで導入から棚卸しまでを一巡できる範囲と�
 ### IDE-38 設定変更とインデックス作成
 
 インデックス作成中は Java のメソッド解決を呼び出さず、検査が走った場合も UNKNOWN とする。設定文書の更新確定後は同じディレクトリで開いている Java を再検査の対象とする。対象選択は InspectionTest.testPolicyChangeScope で確認する。
+
+### IDE-40 ローカル CLI 設定
+
+Settings → Tools → Outbound Policy に保存するのはこの IDE の実行ファイルの絶対パスだけとする。プロジェクト設定から実行先を採用しない。空欄で解除し、空でない JVM プロパティ outbound.policy.cli があれば優先する。未保存の候補に対する Check CLI は同梱例だけを使う。CliConfigurableTest と EvaluatorCheckTest で検証する。

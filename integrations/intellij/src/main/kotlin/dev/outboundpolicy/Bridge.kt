@@ -27,13 +27,13 @@ internal object Bridge {
         query(mapOf("op" to "review", "current" to current, "previous" to previous))
             ?.get("report")?.takeIf { it.isJsonPrimitive }?.asString
 
-    private val expectedVersion by lazy {
+    val expectedVersion by lazy {
         javaClass.getResourceAsStream("cli-version.txt")?.bufferedReader()?.use { it.readText().trim() }
     }
 
     internal fun query(
         input: Any,
-        cli: String? = System.getProperty("outbound.policy.cli"),
+        cli: String? = CliSettings.current(),
         timeoutMs: Long = 5000,
         cancelled: () -> Boolean = { false }
     ): JsonObject? {

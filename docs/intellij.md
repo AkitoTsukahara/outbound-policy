@@ -25,8 +25,8 @@ cd integrations/intellij
 ## ZIP を手元の IDE に入れる場合
 
 1. 上記の integrations/intellij ディレクトリで `./gradlew buildPlugin` を実行し、生成した `build/distributions/outbound-policy-idea-0.1.0.zip` を Plugins の Install Plugin from Disk で選択します。
-2. CLI は同じソース版から別にビルドし、他の利用者やプロジェクトが書き換えられない場所に置きます。Help の Edit Custom VM Options で `-Doutbound.policy.cli=/absolute/path/to/outbound-policy` を 1 行追加して再起動します。
-3. Tools メニューの診断で結果を確認します。ZIP に CLI は含まれません。設定を省略しても CLI を自動検索・ダウンロードしません。
+2. CLI は同じソース版から別にビルドし、他の利用者やプロジェクトが書き換えられない場所に置きます。Settings → Tools → Outbound Policy で実行ファイルの絶対パスを選択します。
+3. **Check CLI** で保存前に同梱例を実行します。CLI とコアが要求版と一致し、判定も一致したら Apply で保存します。UNKNOWN の場合は実行権限と版を確認してください。パスはこの IDE 全体で共通です。空欄にして Apply を押すと解除できます。ZIP に CLI は含まれません。設定を省略しても CLI を自動検索・ダウンロードしません。
 
 ### CLI の導入と切り戻し
 
@@ -39,10 +39,10 @@ mkdir -p "$bin"
 install -m 755 target/release/outbound-policy "$bin/outbound-policy"
 "$bin/outbound-policy" --json --version
 shasum -a 256 "$bin/outbound-policy"
-printf '%s\n' "-Doutbound.policy.cli=$bin/outbound-policy"
+printf '%s\n' "$bin/outbound-policy"
 ```
 
-最終行を VM Options に設定します。版を更新する際は別のディレクトリに導入し、旧 ZIP と CLI を保管してください。問題があれば以前の ZIP と対応する絶対パスに戻し、再起動して自己診断します。開発版は同じ版番号でも応答形式が異なることがあるため、同一コミットの組で利用してください。バージョン照合は実行ファイルの真正性を保証しません。
+表示されたパスを設定画面で指定します。VM Options の `-Doutbound.policy.cli=/absolute/path/to/outbound-policy` は設定画面より優先されます。画面から変更する場合はこの引数を削除し再起動してください。版を更新する際は別のディレクトリに導入し、旧 ZIP と CLI を保管してください。問題があれば以前の ZIP と対応する絶対パスに戻し、再起動して自己診断します。開発版は同じ版番号でも応答形式が異なることがあるため、同一コミットの組で利用してください。バージョン照合は実行ファイルの真正性を保証しません。
 
 ## 設定を編集する
 
