@@ -133,3 +133,7 @@ MVP はライブラリで導入から棚卸しまでを一巡できる範囲と�
 ## npm パッケージと Webhook の版照合
 
 `@outbound-policy/core` は Node.js 22 以降で利用する。オフライン判定用 Wasm を同梱し、Webhook の送信は別置きの同版バイナリに限定する。`outbound-policy-webhook --version` は設定・標準入力を読まずに version、core、protocol_version を JSON で返す。導入時に管理者が版を照合する。[確認手順](docs/development/npm.md)に従い、同じ tgz で ESM・CommonJS と TypeScript を検証する。
+
+## IntelliJ と CLI の互換性
+
+自己診断、設定・Java 検査、レポート閲覧は共通の `--json ide` を使う。成功応答の version と core がともにプラグインの要求版に一致するときだけ結果を採用する。旧形式、欠落、不一致、実行失敗は UNKNOWN。自己診断ではさらに固定例の全判定を照合する。CLI の自動取得・署名鍵の組み込み・審査提出は行わない。

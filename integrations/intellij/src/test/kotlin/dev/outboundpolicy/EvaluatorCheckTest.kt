@@ -33,6 +33,12 @@ class EvaluatorCheckTest : BasePlatformTestCase() {
             assertEquals(CheckResult.UNKNOWN, EvaluatorCheck.run(script.toString()))
             write("echo secret >&2; exit 0")
             assertEquals(CheckResult.UNKNOWN, EvaluatorCheck.run(script.toString()))
+            val decisions = checkNotNull(javaClass.getResourceAsStream("fixtures/billing-decisions.json"))
+                .bufferedReader().use { it.readText().trim() }
+            for (versions in listOf("", "\"version\":\"0.0.0\",\"core\":\"0.0.0\",")) {
+                write("""cat >/dev/null; echo '{${versions}"decisions":$decisions}'""")
+                assertEquals(CheckResult.UNKNOWN, EvaluatorCheck.run(script.toString()))
+            }
             write("exec sleep 10")
             var polls = 0
             val elapsed = measureNanoTime {

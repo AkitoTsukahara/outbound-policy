@@ -52,7 +52,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - run: cargo build --locked -p outbound-policy-cli
+      - run: scripts/check-idea-cli.sh
       - working-directory: integrations/intellij
-        run: ./gradlew --no-daemon -PpolicyCli="$GITHUB_WORKSPACE/target/debug/outbound-policy" test buildPlugin
+        run: ./gradlew --no-daemon -PpolicyCli="$GITHUB_WORKSPACE/target/release/outbound-policy" test buildPlugin
       - run: python3 scripts/release.py ide

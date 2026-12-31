@@ -1,8 +1,25 @@
-<idea-plugin>
+<idea-plugin url="https://github.com/AkitoTsukahara/outbound-policy">
     <id>dev.outboundpolicy.idea</id>
     <name>Outbound Policy</name>
-    <vendor>Outbound Policy</vendor>
-    <description>Checks outbound policies and Java HTTP request candidates with a local Rust CLI. Reviews saved diagnostics without sending requests.</description>
+    <vendor url="https://github.com/AkitoTsukahara/outbound-policy">Outbound Policy</vendor>
+    <description><![CDATA[
+        <p>Review outgoing HTTP destinations in IntelliJ IDEA before changing an allowlist.</p>
+        <ul>
+            <li>Complete and validate outbound-policy.json with JSON support enabled.</li>
+            <li>Check marked Java HTTP request builders against a local policy with Java support enabled.</li>
+            <li>Compare saved reports and review unapproved rule suggestions without editing your policy.</li>
+        </ul>
+        <p>Requires the matching outbound-policy CLI, installed separately on macOS or Linux x86-64.
+        Project inspection and report review require a trusted project. The plugin sends inputs to
+        the local CLI only. It does not intercept traffic or enforce policy at runtime.</p>
+        <p><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/intellij.md">Setup and privacy</a>
+        · <a href="https://github.com/AkitoTsukahara/outbound-policy/issues">Support</a>
+        · <a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/LICENSE">MIT license</a></p>
+    ]]></description>
+    <change-notes><![CDATA[
+        <p>0.1.0 — Initial preview. Local CLI compatibility check, JSON completion, Java request
+        inspections and read-only comparisons of recorded destinations and violations.</p>
+    ]]></change-notes>
     <depends>com.intellij.modules.platform</depends>
     <depends optional="true" config-file="json.xml">com.intellij.modules.json</depends>
     <depends optional="true" config-file="java.xml">com.intellij.java</depends>

@@ -19,7 +19,7 @@ import java.awt.Dimension
 import java.awt.GridLayout
 import javax.swing.*
 
-private class ReportPicker(project: Project, private val files: List<VirtualFile>) : DialogWrapper(project) {
+internal class ReportPicker(project: Project, private val files: List<VirtualFile>) : DialogWrapper(project) {
     private val labels = arrayOf("Select an open file…", *files.mapIndexed { i, file ->
         "${i + 1} · ${file.name}  (${file.parent?.name.orEmpty()})"
     }.toTypedArray())
@@ -31,7 +31,7 @@ private class ReportPicker(project: Project, private val files: List<VirtualFile
         init()
     }
 
-    override fun createCenterPanel() = JPanel(GridLayout(0, 2, 12, 8)).apply {
+    public override fun createCenterPanel() = JPanel(GridLayout(0, 2, 12, 8)).apply {
         listOf("Current", "Previous (optional)").forEachIndexed { period, name ->
             listOf("Policy", "Trusted scope", "Events or inventory").forEachIndexed { i, label ->
                 add(JLabel("$name · $label"))
@@ -47,15 +47,17 @@ private class ReportPicker(project: Project, private val files: List<VirtualFile
     }
 }
 
-private class ReportDialog(project: Project, private val report: String) : DialogWrapper(project) {
+internal class ReportDialog(project: Project, private val report: String) : DialogWrapper(project) {
     init {
         title = "Outbound Policy · Inventory and Violations"
         init()
     }
 
     override fun createActions() = arrayOf(okAction)
-    override fun createCenterPanel() = JBScrollPane(JTextArea(report).apply {
+    public override fun createCenterPanel() = JBScrollPane(JTextArea(report).apply {
         isEditable = false
+        lineWrap = true
+        wrapStyleWord = true
         caretPosition = 0
         margin = java.awt.Insets(12, 12, 12, 12)
     }).apply { preferredSize = Dimension(820, 480) }
@@ -88,6 +90,9 @@ class ReviewAction : DumbAwareAction() {
             private var report: String? = null
             override fun run(indicator: ProgressIndicator) {
                 report = Bridge.review(current, previous)
+            }
+            override fun onCancel() {
+                if (!project.isDisposed) unknown()
             }
             override fun onSuccess() {
                 if (project.isDisposed) return
