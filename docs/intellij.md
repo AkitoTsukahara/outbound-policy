@@ -71,7 +71,7 @@ class Billing {
 JDK を設定すると、最初の URL に `ALLOW candidate · explicit_allow · invoice-notification`、次に `DENY candidate · no_match`、最後の引数に `UNKNOWN` が表示されます。設定変更後に表示が古い場合は対象の Java ファイルで再検査してください。
 
 - 直接連結した `HttpRequest.newBuilder(URI.create("…"))` と `build()` が対象です。メソッド省略時は GET、明示指定は GET・DELETE・POST・PUT に対応します。名前解決が必要な IP 条件、動的 URL、変数を介した組み立てや未対応の連結は確定できません。
-- `newBuilder` や `fetch`、`send`、`get` など一部のメソッド名から未対応の呼び出しを拾います。型を解決できた Java の `Map.get`、`Map.put`、`List.get` は除外します。未解決の呼び出しや動的 URL は弱い警告で UNKNOWN と表示します。JDK を設定していない場合など、HTTP 以外の同名メソッドも UNKNOWN になり得ます。任意の SDK や他言語を網羅しません。指摘のない箇所も含め、実際の通信の安全性は保証されません。
+- `newBuilder` や `fetch`、`send`、`get` など一部のメソッド名から未対応の呼び出しを拾います。型を解決できた Java の `Map.get`、`Map.put`、`List.get` は除外します。未解決の呼び出しや動的 URL は弱い警告で UNKNOWN と表示します。完全修飾名でも JDK の型やメソッドを解決できない場合は UNKNOWN です。JDK を設定していない場合など、HTTP 以外の同名メソッドも UNKNOWN になり得ます。任意の SDK や他言語を網羅しません。指摘のない箇所も含め、実際の通信の安全性は保証されません。
 - 検査は Settings の Editor → Inspections → Outbound Policy で個別に切り替えられます。ファイルは 100 万文字、1 回の静的評価は 256 件が上限です。
 
 ## 期間を比べる

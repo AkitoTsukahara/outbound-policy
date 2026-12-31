@@ -38,8 +38,8 @@ Gradle 9.0.0 Wrapper は Gradle, Inc. の生成物を [Apache-2.0](../../integra
 
 ## 設定・Java・診断の境界
 
-- JSON の補完と `OutboundPolicyConfiguration` は `outbound-policy.json` が対象。Rust の ConfigError の index を JSON 配列の要素に対応付ける。Java の `OutboundHttpCandidate` は先頭行にクライアント ID を指定したファイルだけを検査する。メソッドの所有クラスを確認し、解決できない場合は完全修飾の構文だけを候補にする。インデックスのない既定プロジェクトでは構文だけを見る。変数や任意の SDK の意味を推測しない。
-- `--json ide` は内部用の標準入力プロトコル。inspect は設定の原文と通常評価用の入力配列を受け取る。選択した情報を引数や一時ファイルに残さない。標準エラーを破棄し、結果上限は 200 万バイト、入力は 16 MiB 未満、起動後の待機は 5 秒。Inspection はキャンセルを伝播し、レポートは選択時から文書が変わったら結果を表示しない。
+- JSON の補完と `OutboundPolicyConfiguration` は `outbound-policy.json` が対象。ルート値のない設定はファイル全体にエラーを表示する。Rust の ConfigError の index を JSON 配列の要素に対応付ける。Java の `OutboundHttpCandidate` は先頭行にクライアント ID を指定したファイルだけを検査する。URI 生成から build までのメソッドと所有クラスを解決する。完全修飾名でも解決できない場合やインデックスのない既定プロジェクトでは UNKNOWN を返す。変数や任意の SDK の意味を推測しない。
+- `--json ide` は内部用の標準入力プロトコル。応答の version と core は両方とも要求版と一致する JSON 文字列に限る。inspect は設定の原文と通常評価用の入力配列を受け取る。選択した情報を引数や一時ファイルに残さない。標準エラーを破棄し、結果上限は 200 万バイト、入力は 16 MiB 未満、起動後の待機は 5 秒。Inspection はキャンセルを伝播し、レポートは選択時から文書が変わったら結果を表示しない。
 - Tools の `OutboundPolicy.Review` はエディターで開いたローカル JSON・JSONL から選択する。review では期間ごとに policy、scope、data の原文を渡す。イベントは Collector、集計済み JSON は read_snapshot で表示許可、期間、版、識別子、件数と下書きの制約を再確認する。集計済みデータの真正性や元イベントとの一致は検証できない。信頼した保存元を使う。
 - 違反のキーはクライアント、宛先、メソッド、通常違反またはガード拒否の種別。期間の重複、部分収集、欠損や既存の比較条件の不一致を検出したら分類を抑止する。過去に送信した事実と過去にも違反していた事実を区別する。
 - IDEA 同梱の Google Gson 2.13.2（Apache-2.0）を入出力に使用。プラグイン ZIP への再同梱なし。レポートは読み取り専用のプレーンテキストで表示する。

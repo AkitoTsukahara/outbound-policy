@@ -21,14 +21,12 @@ private fun PsiMethodCallExpression.isCollectionAccess(): Boolean {
 }
 
 private fun PsiMethodCallExpression.ownerIs(name: String): Boolean {
-    val qualifier = methodExpression.qualifierExpression ?: return false
-    // The IDE's default project has no index for Java resolution.
-    if (project.isDefault) return qualifier.text == name
-    val resolved = resolveMethod()
-    if (resolved != null) return resolved.containingClass?.qualifiedName == name
-    // Fully qualified syntax can also be checked in source-only projects.
-    return qualifier.text == name
+    if (project.isDefault) return false
+    val resolution = resolveMethodGenerics()
+    return resolution.isValidResult && (resolution.element as? PsiMethod)?.containingClass?.qualifiedName == name
 }
+
+private const val HTTP_BUILDER = "java.net.http.HttpRequest.Builder"
 
 private fun extract(builder: PsiMethodCallExpression, client: String): Candidate {
     val fallback = Candidate(builder.methodExpression.referenceNameElement ?: builder)
@@ -39,14 +37,17 @@ private fun extract(builder: PsiMethodCallExpression, client: String): Candidate
     val raw = (expression as? PsiLiteralExpression)?.value as? String ?: return Candidate(expression)
     val reference = builder.parent as? PsiReferenceExpression ?: return Candidate(expression)
     val next = reference.parent as? PsiMethodCallExpression ?: return Candidate(expression)
+    if (!next.ownerIs(HTTP_BUILDER)) return Candidate(expression)
     val method = when (reference.referenceName) {
         "build" -> if (next.argumentList.expressionCount == 0) "GET" else return Candidate(expression)
         "GET", "DELETE", "POST", "PUT" -> {
             val verb = reference.referenceName ?: return Candidate(expression)
             val count = if (verb == "POST" || verb == "PUT") 1 else 0
             val end = next.parent as? PsiReferenceExpression
-            if (next.argumentList.expressionCount != count || end?.referenceName != "build" ||
-                (end.parent as? PsiMethodCallExpression)?.argumentList?.expressionCount != 0) return Candidate(expression)
+            val build = end?.parent as? PsiMethodCallExpression ?: return Candidate(expression)
+            if (next.argumentList.expressionCount != count || next.argumentList.expressions.any { it.type == null } ||
+                end.referenceName != "build" || build.argumentList.expressionCount != 0 ||
+                !build.ownerIs(HTTP_BUILDER)) return Candidate(expression)
             verb
         }
         else -> return Candidate(expression)

@@ -32,7 +32,7 @@ class PolicyCompletion : CompletionContributor() {
 class PolicyInspection : LocalInspectionTool() {
     override fun checkFile(file: PsiFile, manager: InspectionManager, isOnTheFly: Boolean): Array<ProblemDescriptor>? {
         if (file.name != POLICY || file !is JsonFile || !TrustedProjects.isProjectTrusted(file.project)) return null
-        val root = file.topLevelValue ?: return null
+        val root = file.topLevelValue ?: file
         val answer = if (file.textLength <= MAX_CHARS) Bridge.inspect(file.text) else null
         if (answer?.get("decisions")?.let { it.isJsonArray && it.asJsonArray.size() == 0 } == true) return null
         val error = answer?.get("config_error")

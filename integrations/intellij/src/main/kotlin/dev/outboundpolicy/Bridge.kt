@@ -63,7 +63,11 @@ internal object Bridge {
                 ProgressManager.checkCanceled()
                 val reply = JsonParser.parseString(result.toString(Charsets.UTF_8)).asJsonObject
                 val version = expectedVersion?.takeIf { it.isNotBlank() } ?: return null
-                return reply.takeIf { !cancelled() && it["version"]?.asString == version && it["core"]?.asString == version }
+                fun matches(key: String): Boolean {
+                    val value = reply.get(key) ?: return false
+                    return value.isJsonPrimitive && value.asJsonPrimitive.isString && value.asString == version
+                }
+                return reply.takeIf { !cancelled() && matches("version") && matches("core") }
             } finally {
                 if (child.isAlive) child.destroyForcibly()
             }
