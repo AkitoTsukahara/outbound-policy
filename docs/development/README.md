@@ -36,3 +36,7 @@ cargo test --workspace --locked
 [Dependabot](../../.github/dependabot.yml) は Cargo ワークスペース、packages/core の npm 依存、integrations/intellij の Gradle 依存と GitHub Actions を毎週月曜 09:00（日本時間）に確認する。通常のマイナー・パッチ更新をエコシステムごとにまとめ、メジャー更新は個別に確認する。脆弱性アラートとセキュリティ更新は GitHub のリポジトリ設定で別途有効にする。
 
 更新 PR は自動マージしない。変更履歴、Cargo.lock、依存ライセンス、CI の結果を確認する。URL 解析や TLS に影響する変更では、入力例と隔離試験の結果を確認する。Gradle 更新時は Wrapper のチェックサムと対象 IDE でのテストを確認する。
+
+## CI の依存関係
+
+GitHub Actions では GitHub 提供の [checkout v7](https://github.com/actions/checkout/blob/v7/LICENSE)、[setup-node v7](https://github.com/actions/setup-node/blob/v7/LICENSE)、[setup-java v6](https://github.com/actions/setup-java/blob/v6/LICENSE) を使う。いずれも MIT ライセンスで、配布物には同梱しない。Gradle Wrapper と Kotlin の版と帰属は [IntelliJ 開発手順](intellij.md) に記載する。

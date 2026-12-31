@@ -34,7 +34,7 @@ cd integrations/intellij
 
 ## ビルド依存と帰属
 
-Gradle 9.0.0 Wrapper は Gradle, Inc. の生成物を [Apache-2.0](../../integrations/intellij/gradle/wrapper/LICENSE) と [NOTICE](../../integrations/intellij/gradle/wrapper/NOTICE) 付きで管理する。JetBrains の Kotlin JVM 2.3.0 と IntelliJ Platform Gradle Plugin 2.20.1 は Apache-2.0、JUnit 4.13.2 は JUnit Team の EPL-1.0。IDEA 2026.1 とテスト基盤は JetBrains 提供の開発環境として使用する。これらのツールや IDE、Kotlin 標準ライブラリは配布 ZIP に同梱しない。
+Gradle 9.9.4 Wrapper は Gradle, Inc. の生成物を [Apache-2.0](../../integrations/intellij/gradle/wrapper/LICENSE) と [NOTICE](../../integrations/intellij/gradle/wrapper/NOTICE) 付きで管理する。JetBrains の Kotlin JVM 2.5.0 と IntelliJ Platform Gradle Plugin 2.20.1 は Apache-2.0、JUnit 4.13.2 は JUnit Team の EPL-1.0。IDEA 2026.1 とテスト基盤は JetBrains 提供の開発環境として使用する。これらのツールや IDE、Kotlin 標準ライブラリは配布 ZIP に同梱しない。
 
 ## 設定・Java・診断の境界
 
