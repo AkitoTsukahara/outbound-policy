@@ -3,7 +3,7 @@
 ## 提供方針
 
 - **npm ライブラリ**として Rust の判定コアを Wasm/JavaScript 経由で提供します。[Node.js・PHP の連携と試験手順](bindings.md) を参照してください。
-- **JetBrains IntelliJ Platform プラグイン**を Kotlin/JVM で開発します。[IntelliJ IDEA と Rust CLI の連携・ビルド手順](intellij.md) を参照してください。設定編集、静的解析、レポート閲覧は #13 の対象です。
+- **JetBrains IntelliJ Platform プラグイン**を Kotlin/JVM で開発します。[IntelliJ IDEA と Rust CLI の連携・ビルド手順](intellij.md) を参照してください。[利用例](../intellij.md) に設定編集、Java の静的解析、レポート閲覧の手順があります。
 - Rust の実行時アダプターは [Hyper の HTTP/1.1 接続 API](connection-guard.md) を使用します。通信制御の対象は検証済みアダプターを通過する要求に限ります。
 
 ## 開発
@@ -18,6 +18,10 @@ cargo test --workspace --locked
 ```
 
 [接続ガードの隔離試験](connection-guard.md) は Linux で `scripts/test-isolated.sh` を実行する。jq、iproute2、sudo、unshare が必要。新しいネットワーク名前空間内のループバックだけにアドレスを付与し、テストバイナリは一般ユーザーで実行する。通常の cargo test ではこの試験をスキップし、CI で別途実行する。
+
+## 配布前の検証
+
+[候補の作成と公開手順](release.md) · [検証記録と性能の測定条件](../research/release-candidate.md) · [セキュリティ報告](../../SECURITY.md)
 
 ## 設計資料
 

@@ -1,5 +1,6 @@
 'use strict';
-const { Evaluator } = require('./dist/bindings.js');
+const { Evaluator, core_version } = require('./dist/bindings.js');
+if (core_version() !== require('./package.json').version) throw new Error('core_version_mismatch');
 
 class Policy {
   #core;

@@ -1,6 +1,6 @@
 # @outbound-policy/core
 
-Evaluate HTTP destinations locally from Node.js 22+ using the Rust policy core compiled to WebAssembly. Both ESM and CommonJS are supported. The package reads its bundled Wasm file on import. It has no installation scripts or runtime npm dependencies.
+Evaluate HTTP destinations locally from Node.js 22+ using the Rust policy core compiled to WebAssembly. Use ESM, CommonJS (`const { Policy } = require('@outbound-policy/core')`) or TypeScript with NodeNext resolution. The package reads its bundled Wasm file on import. It has no installation scripts or runtime npm dependencies.
 
 ```js
 import { Policy } from '@outbound-policy/core';
@@ -24,4 +24,12 @@ Pass the original JSON text to preserve duplicate-field validation. Invalid conf
 
 This is an offline policy decision. The evaluator performs no DNS lookup, intercepts no requests, and cannot guarantee the actual peer or redirect target of a subsequent fetch. See the [project](https://github.com/AkitoTsukahara/outbound-policy) for guarded HTTPS and installation from source.
 
+## Optional fixed-destination webhook
+
 The optional `@outbound-policy/core/webhook` entry point exports `postJson({binary, profile, policy}, value)`. Calling it explicitly runs a separately installed Rust executable to send JSON to a fixed HTTPS destination. Use only administrator-controlled absolute paths. See the [adapter guide](https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/integrations.md) for limits and delivery semantics.
+
+Build `outbound-policy-webhook` from the same [repository revision](https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/integrations.md) as the package with `cargo build --locked --release -p outbound-policy-webhook`. Before sending, run `target/release/outbound-policy-webhook --version` and verify both `version` and `core` match the installed npm version, with `protocol_version` equal to 1. Only enforced policies are supported by this adapter. An HTTP response can indicate failure, so check both `error` and `status`. Never automatically retry an unknown delivery.
+
+## License
+
+MIT. See [dist/LICENSE](./dist/LICENSE), NOTICES.txt and the bundled third-party notices in dist/.

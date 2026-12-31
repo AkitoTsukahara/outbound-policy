@@ -43,14 +43,18 @@ impl Display for Inventory {
         )?;
         writeln!(
             f,
-            "記録={}  読込拒否={}  集計先不明={}  不完全={}",
-            self.recorded, self.rejected, self.unattributed, self.incomplete
+            "記録={}  読込拒否={}  集計先不明={}  不完全={}  接続失敗={}",
+            self.recorded,
+            self.rejected,
+            self.unattributed,
+            self.incomplete,
+            self.connection_failures
         )?;
         for r in &self.rows {
             let c = &r.counts;
             writeln!(
                 f,
-                "{}  初回={} 最終={} 計={} 送信={} 遮断={} 送達不明={} 内部例外={}",
+                "{}  初回={} 最終={} 計={} 送信={} 遮断={} 送達不明={} 内部例外={} 接続失敗={}",
                 r.key,
                 r.first_seen,
                 r.last_seen,
@@ -58,13 +62,14 @@ impl Display for Inventory {
                 c.sent,
                 c.blocked,
                 c.delivery_unknown,
-                c.internal_exception
+                c.internal_exception,
+                c.connection_failures
             )?;
             for (method, m) in &r.methods {
                 writeln!(
                     f,
-                    "  {method} × {}  通常={:?}  ガード拒否={:?}",
-                    m.total, m.policy, m.guard_blocks
+                    "  {method} × {}  通常={:?}  ガード拒否={:?}  接続失敗={}",
+                    m.total, m.policy, m.guard_blocks, m.connection_failures
                 )?;
             }
             if !r.matched_rules.is_empty() {
@@ -106,8 +111,19 @@ impl Display for Comparison<'_> {
             writeln!(f, "ポリシー版変更")?;
         }
         let Some(diff) = &self.difference else {
-            return writeln!(f, "比較不能 {:?}", self.incomparable);
+            return writeln!(
+                f,
+                "差分・違反ともに比較不能 {:?}",
+                self.violation_incomparable
+            );
         };
+        if !self.can_classify_violations() {
+            writeln!(
+                f,
+                "違反の新規・継続は比較不能 {:?}",
+                self.violation_incomparable
+            )?;
+        }
         writeln!(f, "送信を確認できた宛先")?;
         for (label, keys) in [
             ("新規", &diff.new),

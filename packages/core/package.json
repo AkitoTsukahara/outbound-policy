@@ -23,11 +23,29 @@
     "dist/bindings.js",
     "dist/bindings_bg.wasm",
     "dist/LICENSE",
+    "dist/THIRD_PARTY.txt",
     "NOTICES.txt",
     "webhook.js",
-    "webhook.d.ts"
+    "webhook.d.ts",
+    "dist/COPYRIGHT-library.html"
   ],
   "engines": {
     "node": ">=22"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AkitoTsukahara/outbound-policy.git",
+    "directory": "packages/core"
+  },
+  "homepage": "https://github.com/AkitoTsukahara/outbound-policy#readme",
+  "bugs": {
+    "url": "https://github.com/AkitoTsukahara/outbound-policy/issues"
+  },
+  "keywords": [
+    "http",
+    "egress",
+    "allowlist",
+    "webassembly",
+    "nodejs"
+  ]
 }

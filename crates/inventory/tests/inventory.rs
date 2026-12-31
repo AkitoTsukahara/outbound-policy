@@ -144,7 +144,7 @@ fn e01_untrusted_values_never_reach_output_or_errors() {
         ("policy_version", json!("marker")),
         ("headers", json!("marker")),
         ("unix_seconds", json!(300)),
-        ("schema_version", json!(2)),
+        ("schema_version", json!(3)),
         (
             "policy_decision",
             json!({"verdict":"allow","reason":"explicit_allow","rule_ids":["marker"]}),
@@ -169,7 +169,9 @@ fn e04_only_confirmed_public_discovery_misses_become_drafts() {
     let mut config: Value = serde_json::from_str(P2).unwrap();
     config["rules"][0]["effect"] = json!("deny");
     let p = policy(&config.to_string());
-    let mut c = Collector::new(&p, window(200), origins()).unwrap();
+    let mut scope = window(200);
+    scope.alias_scope = Some("map-0123456789abcdef0123456789abcdef".into());
+    let mut c = Collector::new(&p, scope, origins()).unwrap();
     let mut denied = first();
     denied["destination"] = json!({"public_origin":"https://old.example"});
     denied["policy_decision"] =
@@ -182,7 +184,7 @@ fn e04_only_confirmed_public_discovery_misses_become_drafts() {
     blocked["action"] = json!("block");
     blocked["outcome"] = json!("not_sent");
     blocked["guard_decision"] = json!({"block":"address_forbidden"});
-    blocked["destination"] = json!({"local_alias":"host-1"});
+    blocked["destination"] = json!({"local_alias":"map-0123456789abcdef0123456789abcdef-0123456789abcdef0123456789abcdef"});
     blocked["notification"] = json!("guard_blocked");
     c.record_json(&blocked.to_string()).unwrap();
     let b = c.finish();
@@ -227,7 +229,7 @@ fn e01_e04_callback_and_saved_keyed_aliases_agree() {
     });
     let guard = Guard::new(policy(P1), org, Route::DedicatedDirectHttps).unwrap();
     let observe = |key, start| {
-        let mut d = Diagnostics::with_alias_key(
+        let d = Diagnostics::with_alias_key(
             Labels {
                 clients: ["billing".into()].into(),
                 ..Labels::default()
@@ -328,7 +330,11 @@ fn client_boundaries_method_deduplication_and_alias_scope() {
     e["destination"] = json!({"local_alias":"host-1"});
     let a = load(P2, &e.to_string(), window(200));
     assert!(a.drafts().is_empty());
-    assert_eq!(a.compare(&a).incomparable, vec![Incompatible::AliasScope]);
+    assert!(a.rows().is_empty() && a.incomplete());
+    assert_eq!(
+        a.compare(&a).incomparable,
+        vec![Incompatible::MissingEvents]
+    );
 }
 
 #[test]
@@ -347,5 +353,81 @@ fn delivery_unknown_does_not_count_as_a_confirmed_send() {
         a.compare(&longer)
             .incomparable
             .contains(&Incompatible::Duration)
+    );
+}
+
+#[test]
+fn saved_drafts_require_a_confirmed_miss_in_one_event() {
+    let mut config: Value = serde_json::from_str(P1).unwrap();
+    config["rules"][1]["path"] = json!("/invoices");
+    let p = policy(&config.to_string());
+    let collector = || Collector::new(&p, window(100), origins()).unwrap();
+    let sent = E1.lines().next().unwrap();
+    let mut miss = first();
+    miss["policy_version"] = json!("billing-01");
+    miss["unix_seconds"] = json!(125);
+    let make = |miss: &Value| {
+        let mut c = collector();
+        c.record_json(sent).unwrap();
+        c.record_json(&miss.to_string()).unwrap();
+        json!(c.finish())
+    };
+    let valid = make(&miss);
+    assert_eq!(valid["drafts"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        json!(collector().read_snapshot(&valid.to_string()).unwrap()),
+        valid
+    );
+    let mut legacy = valid.clone();
+    legacy["schema_version"] = json!(2);
+    legacy["rows"][0]["counts"]
+        .as_object_mut()
+        .unwrap()
+        .remove("sent_no_match");
+    legacy["rows"][0]["methods"]["POST"]
+        .as_object_mut()
+        .unwrap()
+        .remove("sent_no_match");
+    assert!(collector().read_snapshot(&legacy.to_string()).is_err());
+    miss["outcome"] = json!("delivery_unknown");
+    let mut mixed = make(&miss);
+    assert_eq!(mixed["drafts"], json!([]));
+    assert!(collector().read_snapshot(&mixed.to_string()).is_ok());
+    mixed["drafts"] = valid["drafts"].clone();
+    assert!(collector().read_snapshot(&mixed.to_string()).is_err());
+    mixed["drafts"] = json!([]);
+    mixed["rows"][0]["counts"]["delivery_unknown"] = json!(0);
+    mixed["rows"][0]["counts"]["sent"] = json!(2);
+    assert!(collector().read_snapshot(&mixed.to_string()).is_err());
+}
+
+#[test]
+fn exploratory_differences_and_violation_classification_have_distinct_requirements() {
+    let a = load(P1, E1, window(100));
+    let b = load(P2, E2, window(200));
+    assert!(a.compare(&b).can_classify_violations());
+    let overlap = load(P1, E1, window(110));
+    let sample = |start| Window {
+        sampling_percent: 50,
+        ..window(start)
+    };
+    let first = load(P1, E1, sample(100));
+    let second = load(P2, E2, sample(200));
+    for (comparison, reason) in [
+        (a.compare(&overlap), Incompatible::OverlappingWindows),
+        (b.compare(&a), Incompatible::ReversedWindows),
+        (first.compare(&second), Incompatible::PartialSample),
+    ] {
+        assert!(comparison.difference.is_some());
+        assert!(comparison.incomparable.is_empty());
+        assert!(!comparison.can_classify_violations());
+        assert_eq!(comparison.violation_incomparable, vec![reason]);
+        assert!(comparison.to_string().contains("比較不能"));
+    }
+    let mixed = a.compare(&second);
+    assert!(mixed.difference.is_none());
+    assert_eq!(
+        mixed.violation_incomparable,
+        vec![Incompatible::Sampling, Incompatible::PartialSample]
     );
 }

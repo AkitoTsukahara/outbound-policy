@@ -1,7 +1,8 @@
 //! Offline only. Never echo source lines, command arguments, or OS error messages.
 #![forbid(unsafe_code)]
+mod ide;
 use outbound_policy_core::{
-    CompiledPolicy, Decision, Mode, Policy, Verdict,
+    CompiledPolicy, Decision, Mode, Policy, ReasonCode, Verdict,
     offline::Observation,
     report::{Action, Outcome, Report},
 };
@@ -16,6 +17,7 @@ use std::{
 };
 
 const HELP: &str = "outbound-policy [--json] COMMAND
+  --version
   validate POLICY
   evaluate POLICY OBSERVATIONS.jsonl
   audit POLICY SCOPE EVENTS.jsonl
@@ -101,6 +103,18 @@ fn run(args: &[&str], json: bool, out: &mut impl Write) -> Result<u8, Error> {
         return Err(Error::Input("multiple_stdin"));
     }
     match args {
+        ["--version"] => {
+            let version = env!("CARGO_PKG_VERSION");
+            let core = outbound_policy_core::VERSION;
+            render(
+                out,
+                &json!({"version":version, "core":core}),
+                || format!("outbound-policy {version} (core {core})"),
+                json,
+            )?;
+            Ok(0)
+        }
+        ["ide"] if json => ide::respond(out),
         ["--help"] | ["-h"] => {
             writeln!(out, "{HELP}")?;
             Ok(0)
@@ -155,7 +169,7 @@ fn run(args: &[&str], json: bool, out: &mut impl Write) -> Result<u8, Error> {
             let mut code = if audit.incomplete { 4 } else { 0 };
             match args[0] {
                 "audit" => {
-                    if audit.uncertain > 0 {
+                    if audit.uncertain > 0 || audit.connection_failures > 0 {
                         code = 4;
                     }
                     if code == 0 && (audit.denied > 0 || audit.blocked > 0) {
@@ -166,10 +180,11 @@ fn run(args: &[&str], json: bool, out: &mut impl Write) -> Result<u8, Error> {
                         &audit,
                         || {
                             format!(
-                                "recorded={} denied={} blocked={} uncertain={} incomplete={}",
+                                "recorded={} denied={} blocked={} connection_failures={} uncertain={} incomplete={}",
                                 audit.recorded,
                                 audit.denied,
                                 audit.blocked,
+                                audit.connection_failures,
                                 audit.uncertain,
                                 audit.incomplete
                             )
@@ -206,17 +221,15 @@ fn run(args: &[&str], json: bool, out: &mut impl Write) -> Result<u8, Error> {
             Ok(code)
         }
         ["diff", a, b, c, d, e, f] => {
-            let (old, old_audit) = load(a, b, c)?;
-            let (new, new_audit) = load(d, e, f)?;
+            let (old, _) = load(a, b, c)?;
+            let (new, _) = load(d, e, f)?;
             let comparison = old.compare(&new);
             render(out, &comparison, || comparison.to_string(), json)?;
-            Ok(
-                if comparison.difference.is_none() || old_audit.incomplete || new_audit.incomplete {
-                    4
-                } else {
-                    0
-                },
-            )
+            Ok(if comparison.can_classify_violations() {
+                0
+            } else {
+                4
+            })
         }
         _ => Err(Error::Input("usage_error")),
     }
@@ -227,6 +240,7 @@ struct Audit {
     recorded: u64,
     denied: u64,
     blocked: u64,
+    connection_failures: u64,
     uncertain: u64,
     incomplete: bool,
 }
@@ -234,7 +248,11 @@ impl Audit {
     fn record(&mut self, event: &Report<'_, Decision>) {
         self.recorded += 1;
         self.denied += u64::from(event.policy_decision.verdict == Verdict::Deny);
-        self.blocked += u64::from(event.action == Action::Block);
+        if event.outcome == Outcome::Failed(ReasonCode::ConnectionFailed) {
+            self.connection_failures += 1;
+        } else {
+            self.blocked += u64::from(event.action == Action::Block);
+        }
         self.uncertain += u64::from(
             matches!(
                 event.policy_decision.verdict,

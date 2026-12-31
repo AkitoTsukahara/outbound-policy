@@ -1,12 +1,13 @@
-//! Offline aggregation of local v1 diagnostic callbacks and saved JSON lines.
+//! Offline aggregation of local diagnostic callbacks and saved JSON lines.
 #![forbid(unsafe_code)]
 
 mod comparison;
 mod output;
+mod snapshot;
 pub use comparison::{Comparison, Difference, Incompatible};
 use outbound_policy_core::{
     CompiledPolicy, Decision, Effect, Mode, ReasonCode, Verdict,
-    report::{Action, Destination, GuardDecision, Outcome, Report},
+    report::{Action, Destination, GuardDecision, Notification, Outcome, Report},
     valid_id,
 };
 use outbound_policy_guard::{Scope, classify};
@@ -19,7 +20,7 @@ use url::{Host, Url};
 
 /// Trusted observation metadata, independent of the event stream.
 /// Times are Unix seconds in the half-open interval [start, end).
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Window {
     pub environment: String,
@@ -41,31 +42,35 @@ pub enum Error {
     UnapprovedOrigin,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Endpoint {
     PublicOrigin(String),
     LocalAlias(String),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]
 pub struct Key {
     pub client: String,
     pub destination: Endpoint,
 }
 
-#[derive(Default, Serialize)]
+#[derive(Default, Deserialize, Serialize)]
 pub struct Counts {
     pub total: u64,
     pub sent: u64,
+    #[serde(default)]
+    pub sent_no_match: u64,
     pub blocked: u64,
+    #[serde(default)]
+    pub connection_failures: u64,
     pub delivery_unknown: u64,
     pub internal_exception: u64,
     pub policy: BTreeMap<ReasonCode, u64>,
     pub guard_blocks: BTreeMap<ReasonCode, u64>,
 }
 
-#[derive(Serialize)]
+#[derive(Deserialize, Serialize)]
 pub struct Row {
     #[serde(flatten)]
     pub key: Key,
@@ -77,7 +82,7 @@ pub struct Row {
     pub(crate) decisions: BTreeMap<String, BTreeSet<Decision>>,
 }
 
-#[derive(Serialize)]
+#[derive(PartialEq, Eq, Deserialize, Serialize)]
 pub struct Draft {
     pub client: String,
     pub origin: String,
@@ -96,6 +101,7 @@ pub struct Inventory {
     recorded: u64,
     rejected: u64,
     unattributed: u64,
+    connection_failures: u64,
     incomplete: bool,
     rows: Vec<Row>,
     drafts: Vec<Draft>,
@@ -110,10 +116,10 @@ pub struct Collector<'a> {
     window: Window,
     approved_origins: BTreeSet<String>,
     rows: BTreeMap<Key, Row>,
-    candidates: BTreeMap<(String, String), BTreeSet<String>>,
     recorded: u64,
     rejected: u64,
     unattributed: u64,
+    connection_failures: u64,
 }
 
 fn public_origin(value: &str) -> bool {
@@ -150,6 +156,10 @@ fn valid_alias(s: &str, scope: Option<&str>) -> bool {
                 .and_then(|v| v.strip_prefix('-'))
                 .is_some_and(hex);
     }
+    false
+}
+
+fn local_sequence(s: &str) -> bool {
     s.strip_prefix("host-")
         .and_then(|n| n.parse::<usize>().ok())
         .is_some_and(|n| (1..=4096).contains(&n) && s == format!("host-{n}"))
@@ -159,7 +169,12 @@ impl Counts {
     fn add<D: Borrow<Decision>>(&mut self, event: &Report<'_, D>) {
         self.total += 1;
         match event.outcome {
-            Outcome::Sent => self.sent += 1,
+            Outcome::Sent => {
+                self.sent += 1;
+                self.sent_no_match +=
+                    u64::from(event.policy_decision.borrow().reason == ReasonCode::NoMatch);
+            }
+            Outcome::Failed(ReasonCode::ConnectionFailed) => self.connection_failures += 1,
             Outcome::DeliveryUnknown => self.delivery_unknown += 1,
             Outcome::NotSent | Outcome::Failed(_) => self.blocked += 1,
         }
@@ -168,7 +183,9 @@ impl Counts {
             .policy
             .entry(event.policy_decision.borrow().reason)
             .or_default() += 1;
-        if let GuardDecision::Block(reason) = event.guard_decision {
+        if let GuardDecision::Block(reason) = event.guard_decision
+            && reason != ReasonCode::ConnectionFailed
+        {
             *self.guard_blocks.entry(reason).or_default() += 1;
         }
     }
@@ -208,10 +225,10 @@ impl<'a> Collector<'a> {
             window,
             approved_origins,
             rows: BTreeMap::new(),
-            candidates: BTreeMap::new(),
             recorded: 0,
             rejected: 0,
             unattributed: 0,
+            connection_failures: 0,
         })
     }
 
@@ -234,7 +251,7 @@ impl<'a> Collector<'a> {
 
     fn try_record<D: Borrow<Decision>>(&mut self, event: &Report<'_, D>) -> Result<(), Error> {
         let policy = self.policy.policy();
-        if event.schema_version != 1 {
+        if !matches!(event.schema_version, 1 | 2) {
             return Err(Error::InvalidEvent);
         }
         if event.policy_version != policy.version() || event.mode != policy.mode() {
@@ -261,27 +278,43 @@ impl<'a> Collector<'a> {
             | (Verdict::Invalid, _, true) => None,
             _ => return Err(Error::InvalidEvent),
         };
-        if !matches!(
-            method,
-            "GET"
-                | "HEAD"
-                | "POST"
-                | "PUT"
-                | "DELETE"
-                | "PATCH"
-                | "OPTIONS"
-                | "TRACE"
-                | "CONNECT"
-                | "UNKNOWN"
-        ) || !decision.rule_ids.iter().all(|id| {
-            policy.rules().iter().any(|r| {
-                r.id == *id
-                    && Some(r.effect) == effect
-                    && (method == "UNKNOWN" || r.methods.iter().any(|m| m == method))
-                    && event.client.is_none_or(|c| r.client == c)
+        if !known_method(method)
+            || !decision.rule_ids.iter().all(|id| {
+                policy.rules().iter().any(|r| {
+                    r.id == *id
+                        && Some(r.effect) == effect
+                        && (method == "UNKNOWN" || r.methods.iter().any(|m| m == method))
+                        && event.client.is_none_or(|c| r.client == c)
+                })
             })
-        }) {
+        {
             return Err(Error::InvalidEvent);
+        }
+        // Read v1 TCP failures without treating the old synthetic block as a violation.
+        let failed = event.outcome == Outcome::Failed(ReasonCode::ConnectionFailed);
+        let legacy = event.guard_decision == GuardDecision::Block(ReasonCode::ConnectionFailed);
+        if failed
+            || event.notification == Notification::ConnectionFailed
+            || legacy
+            || event.guard_decision == GuardDecision::Incomplete
+            || event.action == Action::NotSent
+        {
+            let valid = match event.schema_version {
+                1 => {
+                    legacy
+                        && event.action == Action::Block
+                        && event.notification == Notification::GuardBlocked
+                }
+                2 => {
+                    event.guard_decision == GuardDecision::Incomplete
+                        && event.action == Action::NotSent
+                        && event.notification == Notification::ConnectionFailed
+                }
+                _ => false,
+            };
+            if !failed || !valid {
+                return Err(Error::InvalidEvent);
+            }
         }
         let sent = event.action == Action::Send;
         if sent != matches!(event.outcome, Outcome::Sent | Outcome::DeliveryUnknown)
@@ -317,6 +350,8 @@ impl<'a> Collector<'a> {
                 Some(Endpoint::PublicOrigin(origin.into()))
             }
             Destination::PublicOrigin(_) => return Err(Error::UnapprovedOrigin),
+            // Bare host-N labels carry no recorder identity, even in a single window.
+            Destination::LocalAlias(s) if local_sequence(s) => None,
             Destination::LocalAlias(s) if valid_alias(s, self.window.alias_scope.as_deref()) => {
                 Some(Endpoint::LocalAlias(s.into()))
             }
@@ -324,23 +359,11 @@ impl<'a> Collector<'a> {
             Destination::Unknown => None,
         };
         self.recorded += 1;
+        self.connection_failures += u64::from(failed);
         let (Some(client), Some(destination)) = (event.client, destination) else {
             self.unattributed += 1;
             return Ok(());
         };
-        if let Endpoint::PublicOrigin(origin) = &destination
-            && event.mode == Mode::Discovery
-            && matches!(event.outcome, Outcome::Sent)
-            && decision.verdict == Verdict::Deny
-            && decision.reason == ReasonCode::NoMatch
-            && decision.rule_ids.is_empty()
-            && method != "UNKNOWN"
-        {
-            self.candidates
-                .entry((client.to_owned(), origin.clone()))
-                .or_default()
-                .insert(method.to_owned());
-        }
         let key = Key {
             client: client.into(),
             destination,
@@ -381,24 +404,43 @@ impl<'a> Collector<'a> {
             }
         }
         let drafts = self
-            .candidates
-            .into_iter()
-            .map(|((client, origin), methods)| Draft {
-                related_rule_ids: policy
-                    .rules()
+            .rows
+            .values()
+            .filter_map(|row| {
+                let Endpoint::PublicOrigin(origin) = &row.key.destination else {
+                    return None;
+                };
+                if policy.mode() != Mode::Discovery {
+                    return None;
+                }
+                let methods: BTreeSet<_> = row
+                    .methods
                     .iter()
-                    .filter(|r| r.client == client && self.origins[r.id.as_str()] == origin)
-                    .map(|r| r.id.clone())
-                    .collect(),
-                client,
-                origin,
-                methods,
-                path_review_required: true,
-                approved: false,
+                    .filter(|(m, c)| m.as_str() != "UNKNOWN" && c.sent_no_match > 0)
+                    .map(|(m, _)| m.clone())
+                    .collect();
+                if methods.is_empty() {
+                    return None;
+                }
+                let client = row.key.client.clone();
+                let origin = origin.clone();
+                Some(Draft {
+                    related_rule_ids: policy
+                        .rules()
+                        .iter()
+                        .filter(|r| r.client == client && self.origins[r.id.as_str()] == origin)
+                        .map(|r| r.id.clone())
+                        .collect(),
+                    client,
+                    origin,
+                    methods,
+                    path_review_required: true,
+                    approved: false,
+                })
             })
             .collect();
         Inventory {
-            schema_version: 1,
+            schema_version: 3,
             policy_version: policy.version().into(),
             mode: policy.mode(),
             incomplete: self.rejected > 0
@@ -409,6 +451,7 @@ impl<'a> Collector<'a> {
             recorded: self.recorded,
             rejected: self.rejected,
             unattributed: self.unattributed,
+            connection_failures: self.connection_failures,
             rows: self.rows.into_values().collect(),
             drafts,
             unobserved_allow_ids,
@@ -439,4 +482,20 @@ impl Inventory {
     pub fn unobserved_allow_ids(&self) -> &BTreeSet<String> {
         &self.unobserved_allow_ids
     }
+}
+
+fn known_method(method: &str) -> bool {
+    matches!(
+        method,
+        "GET"
+            | "HEAD"
+            | "POST"
+            | "PUT"
+            | "DELETE"
+            | "PATCH"
+            | "OPTIONS"
+            | "TRACE"
+            | "CONNECT"
+            | "UNKNOWN"
+    )
 }

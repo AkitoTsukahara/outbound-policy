@@ -269,7 +269,7 @@ impl Fixture {
         request.authorization = Some((&self.origin, HeaderValue::from_static("Bearer marker")));
         let mut report = serde_json::Value::Null;
         let execution = client
-            .send(request, &mut Diagnostics::default(), |event| {
+            .send(request, &Diagnostics::default(), |event| {
                 report = serde_json::to_value(event)?;
                 Ok::<_, serde_json::Error>(())
             })
@@ -285,6 +285,11 @@ impl Fixture {
         assert_eq!(actual, expected);
         assert!(!report.to_string().contains("marker"));
         assert_eq!(report["notification"], notification);
+        if expected == Err(ConnectionFailed) {
+            assert_eq!(report["action"], "not_sent");
+            assert_eq!(report["guard_decision"], "incomplete");
+            assert_eq!(report["outcome"]["failed"], "connection_failed");
+        }
         assert_eq!(
             report["action"] == "send",
             expected.is_ok() || expected == Err(DeliveryUnknown)
@@ -350,7 +355,7 @@ async fn public_adapter() {
         &c,
         Some(Dns::Refused),
         Err(ConnectionFailed),
-        "guard_blocked",
+        "connection_failed",
     )
     .await;
     let mut literal = Fixture::new(PUBLIC);
@@ -370,7 +375,7 @@ async fn public_adapter() {
     let next = c
         .send(
             Request::new(Method::Get, "https://denied.example/"),
-            &mut Diagnostics::default(),
+            &Diagnostics::default(),
             |_| Ok::<_, ()>(()),
         )
         .await;

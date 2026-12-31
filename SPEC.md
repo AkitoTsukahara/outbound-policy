@@ -26,7 +26,7 @@
 - 通常ルールは安定 ID、`allow` または `deny`、対象クライアント、Origin、メソッド集合を必須とする。パス完全一致と宛先 IP/CIDR 集合は任意。項目間は AND、同一集合の要素間は OR。別ルールの条件をつなぎ合わせない。
 - Origin は scheme、正規化したホスト、実効ポートの組。省略時は HTTPS 443、HTTP 80。IP リテラルも完全一致で扱う。ホストの部分一致・ワイルドカード・正規表現は MVP では設定エラー。詳しい入力制限は脅威モデルに従う。
 - メソッドは大文字小文字を区別し、GET は HEAD を含まない。パス指定なしは全パスを許す。指定時は送信するパスと完全一致し、末尾のスラッシュも区別する。クエリは照合対象外とし、フラグメント付き入力は拒否する。パス制限は送信先サーバーの認可を代替しない。
-- IP 制約は Origin に追加する条件。名前解決前は `needs_resolution`。解決後、allow は全候補が同じルールの許可範囲内にあるときだけ一致し、deny はいずれかが対象なら一致する。IP を指定しなくても接続ガードは有効。
+- IP 制約は Origin に追加する条件。名前解決の結果で許可と拒否が変わり得る場合は `needs_resolution`。一致し得るルールが IP 条件付き deny しかなければ、解決前は `deny / no_match` とし、ルール ID は返さない。解決後、allow は全候補が同じルールの許可範囲内にあるときだけ一致し、deny はいずれかが対象なら一致する。IP を指定しなくても接続ガードは有効。
 - 明示 deny が allow に優先し、一致なしは `deny / no_match`。同じ効果で複数一致した場合は ID 昇順で全件を返す。ルールの並べ替えで結果を変えない。組織の内部接続例外は通常ルールと別に審査する。
 
 ### Rust コアの入力形式
@@ -72,7 +72,7 @@
 | 任意 | block または判定不能 | 遮断・理由通知 | 遮断・理由通知 | 遮断・理由通知 |
 | 入力不正・評価不能 | 未実施を含む | 遮断 | 遮断 | 遮断 |
 
-この表は結果の優先関係を示す。Enforce で通常拒否が確定した場合は DNS の前で終了し、ガードの未実施部分を `not_run` とする。オフラインで解決結果が不足している場合は保留とし、送信許可に変換しない。
+この表は結果の優先関係を示す。Enforce で通常拒否が確定した場合は DNS の前で終了し、ガードの未実施部分を `not_run` とする。オフラインで許可の可否を決めるための解決結果が不足している場合は保留とし、送信許可に変換しない。
 
 **Report-only は SSRF 防御を保証しない。** 通常ルール違反でも公開先への送信が起きる。Discovery でも危険な接続は止まるため、導入によって既存の内部通信が中断し得る。
 
@@ -90,7 +90,7 @@
 
 ### 診断イベントの読み方
 
-- `notification` は `none`、`policy_violation`、`guard_blocked` のいずれか。ガード拒否を優先し、通常判定と該当 ID は別に保持する。入力不正では通常判定に理由が残り、ガードは `not_run` となる。
+- `notification` は `none`、`policy_violation`、`guard_blocked`、`connection_failed` のいずれか。ガード拒否を優先し、通常判定と該当 ID は別に保持する。入力不正では通常判定に理由が残り、ガードは `not_run` となる。
 - `Labels` に登録されたクライアント ID と呼び出し箇所 ID だけを表示する。メソッドは GET、HEAD、POST、PUT、DELETE、PATCH、OPTIONS、TRACE、CONNECT 以外を UNKNOWN とする。設定の版、ルール ID、登録ラベルには機密を含めない。
 - 明示登録した公開 Origin はガード通過時だけ表示する。内部例外を使った場合は `internal_exception` が真となり、公開用の登録があっても別名にする。入力不正は unknown とする。
 - 既定の別名は 1 つの Diagnostics インスタンス内で正規化した Origin ごとに割り当てる。上限 4096 件を超えた新規宛先は unknown にする。別インスタンスの同じ別名を同一ホストと見なさない。別のプロセスで同じ宛先を照合する場合は [鍵付き別名](docs/inventory.md) を使用する。
@@ -101,6 +101,8 @@
 - 既知の公開先は Origin まで。未知・内部・機密ホストはローカルで安定した別名に置換し、対応表は分離する。復元できない別名は手動確認に回す。生 URL、パス、クエリ、userinfo、ヘッダー、本文、例外文字列を出さない。
 - パスを記録しないため、候補のパス範囲は「要確認」とする。人が明示的に範囲を選ぶまで設定として読み込めない形式にする。欠損を全パス許可に変換しない。
 - 比較単位は環境、対象クライアント、業務範囲、期間、収集率、ポリシー版を添える。版だけが違う場合は宛先の増減と判定変更を分ける。観測範囲や別名の対応が違う場合は比較不能を表示する。
+- [探索用の差分と違反の分類](docs/inventory.md#4-前回と比較する) は共通の比較結果を使う。違反の新規・継続を分類するには両期間とも収集率 100% で、前回の終了が今回の開始以前であることを追加条件とする。分類できない場合は CLI の diff が終了コード 4 を返し、IDE では比較なしと表示する。
+- Java の候補検査では解決済みの Map.get、Map.put、List.get を除外する。動的 URL や未解決の呼び出しは弱い警告で UNKNOWN とする。
 - 同じ入力から順序の安定した JSON とテキストを生成する。ローカル出力またはコールバックに限定し、保存失敗は欠損カウンターで通知する。通知失敗を通信再試行の理由にしない。
 
 ## 4. MVP と後続範囲
@@ -112,6 +114,34 @@
 | MVP 運用 [#7](https://github.com/AkitoTsukahara/outbound-policy/issues/7)・[#8](https://github.com/AkitoTsukahara/outbound-policy/issues/8) | 3 モード、機密除去、ローカル集計、レビュー用候補、2 期間の差分 | 同一 fixture でモード別の送信数・通知数・出力を照合。候補の自動反映ゼロ |
 | [#10](https://github.com/AkitoTsukahara/outbound-policy/issues/10) | CLI、Wasm/JS、Node.js・PHP Webhook | 同じ入力での判定一致、配布物の導入、送信前の遮断 |
 | [#11](https://github.com/AkitoTsukahara/outbound-policy/issues/11) | [IntelliJ IDEA 2026.1 の手動診断](docs/intellij.md) | 指定済みのローカル CLI で固定例の判定、理由、ルール ID を照合。実行不能、差異、キャンセル時は UNKNOWN。本番通信の制御対象外 |
-| 後続 [#13](https://github.com/AkitoTsukahara/outbound-policy/issues/13)・[#12](https://github.com/AkitoTsukahara/outbound-policy/issues/12) | IntelliJ プラグイン、配布・性能検証 | コアとの判定互換性、対象範囲の表示、回帰テストと公開手順 |
+| [#13](https://github.com/AkitoTsukahara/outbound-policy/issues/13) | [設定補完・検証、Java の HTTP 候補、ローカル診断の閲覧](docs/intellij.md) | 信頼済みプロジェクトで実行。理由・ルール ID と位置を表示。動的・未対応は UNKNOWN。比較可能な 2 期間だけ違反を分類し、下書きは未承認のまま表示 |
+| [#12](https://github.com/AkitoTsukahara/outbound-policy/issues/12) | [共通回帰試験と性能測定](docs/research/release-candidate.md)、[配布手順](docs/development/release.md) | 同一版の判定・理由・ルール ID、機密除去、接続試験、同梱物を検査。候補作成と外部公開は別の判断とする |
 
-MVP はライブラリで導入から棚卸しまでを一巡できる範囲とする。親 Issue の完了にはさらに IDE・配布等が必要。平文 HTTP の本番利用、自動追従、proxy、接続共有、HTTP/2・3、ワイルドカードは個別に安全条件を検証してから拡張する。HTTP の Origin 判定はコアで扱い、本番ガードでは拒否する。
+MVP はライブラリで導入から棚卸しまでを一巡できる範囲とする。配布前の試験と制約はリリース候補ごとに記録する。平文 HTTP の本番利用、自動追従、proxy、接続共有、HTTP/2・3、ワイルドカードは個別に安全条件を検証してから拡張する。HTTP の Origin 判定はコアで扱い、本番ガードでは拒否する。
+
+## 診断イベント v2
+
+- TCP 接続に失敗して HTTP を送れなかった場合は `guard_decision=incomplete`、`action=not_sent`、`outcome={"failed":"connection_failed"}`、`notification=connection_failed` とする。通常ルールの判定は保持する。ガード通過・遮断のいずれにも数えず、監査では終了コード 4 を返す。禁止 IP や TLS 検証の失敗は引き続きガード遮断とする。
+- レコーダー内の連番は宛先の集計キーに使わない。単発の Webhook では既定で宛先を unknown にする。非公開の宛先を照合するときは管理者が指定した共通鍵の別名を使い、観測期間の識別子と一致することを検証する。
+
+## 診断の共有と保存形式
+
+- 同じ `&Diagnostics` で複数の送信を並行実行できる。連番表の更新だけをロックし、名前解決、接続、応答待ち、コールバックでは保持しない。記録失敗は共有カウンターに加算する。
+- 集計 v3 は送信済みかつ no_match の同時成立件数を行とメソッドごとに保持する。下書きの生成と再読込で同じ条件を適用する。[移行方法](docs/inventory.md#旧形式の記録)を参照。
+- 単発 Webhook の応答は [プロトコル v1](docs/integrations.md#送信結果の確認) に従う。未知の版や矛盾した結果から送信成否を推定しない。
+
+## npm パッケージと Webhook の版照合
+
+`@outbound-policy/core` は Node.js 22 以降で利用する。オフライン判定用 Wasm を同梱し、Webhook の送信は別置きの同版バイナリに限定する。`outbound-policy-webhook --version` は設定・標準入力を読まずに version、core、protocol_version を JSON で返す。導入時に管理者が版を照合する。[確認手順](docs/development/npm.md)に従い、同じ tgz で ESM・CommonJS と TypeScript を検証する。
+
+## IntelliJ と CLI の互換性
+
+自己診断、設定・Java 検査、レポート閲覧は共通の `--json ide` を使う。成功応答の version と core がともにプラグインの要求版に一致するときだけ結果を採用する。旧形式、欠落、不一致、実行失敗は UNKNOWN。自己診断ではさらに固定例の全判定を照合する。CLI の自動取得・署名鍵の組み込み・審査提出は行わない。
+
+### IDE-38 設定変更とインデックス作成
+
+インデックス作成中は Java のメソッド解決を呼び出さず、検査が走った場合も UNKNOWN とする。設定文書の更新確定後は同じディレクトリで開いている Java を再検査の対象とする。対象選択は InspectionTest.testPolicyChangeScope で確認する。
+
+### IDE-40 ローカル CLI 設定
+
+Settings → Tools → Outbound Policy に保存するのはこの IDE の実行ファイルの絶対パスだけとする。プロジェクト設定から実行先を採用しない。空欄で解除し、空でない JVM プロパティ outbound.policy.cli があれば優先する。未保存の候補に対する Check CLI は同梱例だけを使う。CliConfigurableTest と EvaluatorCheckTest で検証する。

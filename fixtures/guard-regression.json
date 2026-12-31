@@ -1,0 +1,7 @@
+[
+  {"ip":"127.0.0.1","action":"block","outcome":"not_sent"},
+  {"ip":"169.254.169.254","action":"block","outcome":"not_sent"},
+  {"ip":"::1","action":"block","outcome":"not_sent"},
+  {"ip":"::ffff:127.0.0.1","action":"block","outcome":"not_sent"},
+  {"ip":"8.0.0.1","action":"send","outcome":"sent"}
+]

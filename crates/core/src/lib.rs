@@ -4,6 +4,8 @@
 use serde::{Deserialize, Deserializer, Serialize};
 use std::{collections::BTreeSet, net::IpAddr};
 
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
 mod evaluate;
 pub mod offline;
 pub mod report;
@@ -132,6 +134,7 @@ pub struct RequestObservation<'a> {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum ReasonCode {
     ExplicitAllow,
     ExplicitDeny,
@@ -167,6 +170,16 @@ pub enum Verdict {
 #[serde(deny_unknown_fields)]
 pub struct Decision {
     pub verdict: Verdict,
+    #[serde(deserialize_with = "policy_reason")]
     pub reason: ReasonCode,
     pub rule_ids: BTreeSet<String>,
+}
+
+fn policy_reason<'de, D: Deserializer<'de>>(d: D) -> Result<ReasonCode, D::Error> {
+    use ReasonCode::*;
+    match ReasonCode::deserialize(d)? {
+        reason @ (ExplicitAllow | ExplicitDeny | NoMatch | NeedsResolution | InvalidUrl
+        | InvalidRequest | ParserMismatch | DnsIncomplete) => Ok(reason),
+        _ => Err(serde::de::Error::custom("invalid_policy_reason")),
+    }
 }

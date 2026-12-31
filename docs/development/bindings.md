@@ -13,6 +13,6 @@
 
 ## 再現手順
 
-[ビルド準備](../integrations.md) に加え Unix の PHP 8 以降と proc_open、Node.js 22 以降を用意し、直結を許可された環境で `scripts/test-node.sh` を実行する。npm pack と一時ディレクトリへのインストールは offline、install script 無効。テストは [F01–F03](../research/verification.md) を参照。パッケージ名は仮で private を維持する。
+[ビルド準備](../integrations.md) に加え [TypeScript のテスト環境](npm.md)、Unix の PHP 8 以降と proc_open、Node.js 22 以降を用意し、直結を許可された環境で `scripts/test-node.sh` を実行する。npm pack と一時ディレクトリへのインストールは offline、install script 無効。テストは [F01–F03](../research/verification.md) を参照。パッケージ名は仮で private を維持する。
 
 wasm-bindgen、shared、macro、macro-support とビルド用 CLI は 0.2.131、ビルド依存 bumpalo は 3.20.4。MIT OR Apache-2.0 の MIT を選択し、[著作権と許諾文](../../packages/core/NOTICES.txt) を同梱する。CLI 自体は配布しない。更新時は crate の固定版と CI の公式配布物・SHA-256 を同期し、Cargo.lock と表記を確認する。公開前に Wasm に含まれる推移依存も含めて再確認する。

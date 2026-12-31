@@ -4,9 +4,13 @@ use outbound_policy_core::{
     Mode,
     ReasonCode::{self, *},
     Verdict,
-    report::{Action, Destination, GuardDecision, Notification, Outcome, Report},
+    report::{Action, AuditError, Destination, GuardDecision, Notification, Outcome, Report},
 };
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::{
+    Mutex,
+    atomic::{AtomicU64, Ordering},
+};
 use url::Url;
 
 /// Sensitive adapter input. The caller keeps headers and body inside the transport.
@@ -30,22 +34,21 @@ pub struct Labels {
 #[derive(Default)]
 pub struct Diagnostics {
     labels: Labels,
-    aliases: BTreeMap<String, String>,
-    dropped: u64,
+    aliases: Mutex<BTreeMap<String, String>>,
+    dropped: AtomicU64,
     stable: Option<StableAliases>,
 }
 
-// Keep only one temporary pseudonym. Never export the secret or the raw map.
+// Keep the key private. Each in-flight request owns its temporary pseudonym.
 struct StableAliases {
     key: [u8; 32],
     scope: String,
-    current: String,
 }
 
 #[must_use]
 pub struct Execution<T> {
     pub result: Result<T, ReasonCode>,
-    pub audit: Result<(), ReasonCode>,
+    pub audit: Result<(), AuditError>,
 }
 
 fn safe_method(method: &str) -> &str {
@@ -82,6 +85,13 @@ impl Status {
         let outcome = match result {
             Ok(_) => Outcome::Sent,
             Err(DeliveryUnknown) => Outcome::DeliveryUnknown,
+            Err(ConnectionFailed) => {
+                return Self {
+                    guard: GuardDecision::Incomplete,
+                    action: Action::NotSent,
+                    outcome: Outcome::Failed(ConnectionFailed),
+                };
+            }
             Err(reason) => {
                 return Self {
                     guard: GuardDecision::Block(*reason),
@@ -99,7 +109,9 @@ impl Status {
 }
 
 fn notify(mode: Mode, verdict: Verdict, guard: GuardDecision) -> Notification {
-    if matches!(guard, GuardDecision::Block(_)) {
+    if guard == GuardDecision::Incomplete {
+        Notification::ConnectionFailed
+    } else if matches!(guard, GuardDecision::Block(_)) {
         Notification::GuardBlocked
     } else if verdict == Verdict::Deny && mode != Mode::Discovery {
         Notification::PolicyViolation
@@ -134,7 +146,6 @@ impl Diagnostics {
         diagnostics.stable = Some(StableAliases {
             key,
             scope: format!("map-{}", &tag[..32]),
-            current: String::new(),
         });
         Ok(diagnostics)
     }
@@ -144,38 +155,47 @@ impl Diagnostics {
     }
 
     pub fn dropped(&self) -> u64 {
-        self.dropped
+        self.dropped.load(Ordering::Relaxed)
     }
 
-    fn destination(&mut self, origin: Option<String>, public: bool) -> Destination<'_> {
+    fn destination<'a>(
+        &'a self,
+        origin: Option<String>,
+        public: bool,
+        alias: &'a mut String,
+    ) -> Destination<'a> {
         let Some(origin) = origin else {
             return Destination::Unknown;
         };
         if public && let Some(approved) = self.labels.public_origins.get(&origin) {
             return Destination::PublicOrigin(approved);
         }
-        if let Some(stable) = &mut self.stable {
+        if let Some(stable) = &self.stable {
             let id = blake3::keyed_hash(&stable.key, origin.as_bytes()).to_hex();
-            stable.current = format!("{}-{}", stable.scope, &id[..32]);
-            return Destination::LocalAlias(&stable.current);
+            *alias = format!("{}-{}", stable.scope, &id[..32]);
+            return Destination::LocalAlias(alias);
         }
         // Do not let untrusted hosts grow the local alias table without bound.
-        let count = self.aliases.len();
-        if count >= 4096 && !self.aliases.contains_key(&origin) {
+        let Ok(mut aliases) = self.aliases.lock() else {
+            return Destination::Unknown;
+        };
+        let count = aliases.len();
+        if count >= 4096 && !aliases.contains_key(&origin) {
             return Destination::Unknown;
         }
-        Destination::LocalAlias(
-            self.aliases
+        alias.clone_from(
+            aliases
                 .entry(origin)
                 .or_insert_with(|| format!("host-{}", count + 1)),
-        )
+        );
+        Destination::LocalAlias(alias)
     }
 
     /// Invoke the trusted one-shot transport only for a permitted plan, then
     /// emit exactly one local report. Return DeliveryUnknown for any error
     /// after HTTP bytes may have been sent. Never retry on an audit failure.
     pub fn execute<T, E>(
-        &mut self,
+        &self,
         guard: &Guard,
         request: Request<'_>,
         resolve: impl FnOnce(&str) -> Answer,
@@ -202,7 +222,7 @@ impl Diagnostics {
         R: Future<Output = Answer>,
         S: Future<Output = Result<T, ReasonCode>>,
     >(
-        &mut self,
+        &self,
         guard: &'a Guard,
         request: Request<'_>,
         resolve: impl FnOnce(String) -> R,
@@ -253,15 +273,19 @@ impl Diagnostics {
         let call_site = request
             .call_site
             .filter(|s| self.labels.call_sites.contains(*s));
+        let mut alias = String::new();
         let event = Report {
-            schema_version: 1,
+            schema_version: 2,
             policy_version: policy.version(),
             mode: policy.mode(),
             unix_seconds: request.unix_seconds,
             client,
             call_site,
-            destination: self
-                .destination(origin, !internal && guard_decision == GuardDecision::Pass),
+            destination: self.destination(
+                origin,
+                !internal && guard_decision == GuardDecision::Pass,
+                &mut alias,
+            ),
             method: safe_method(request.method),
             notification: notify(policy.mode(), decision.verdict, guard_decision),
             internal_exception: internal,
@@ -271,8 +295,10 @@ impl Diagnostics {
             outcome,
         };
         let audit = emit(&event).map_err(|_| {
-            self.dropped = self.dropped.saturating_add(1);
-            AuditFailed
+            let _ = self
+                .dropped
+                .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1));
+            AuditError::AuditFailed
         });
         Execution { result, audit }
     }

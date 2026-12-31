@@ -172,3 +172,39 @@ fn organization_ranges_require_an_explicit_internal_boundary() {
         Some(AddressForbidden)
     );
 }
+
+#[test]
+fn enforce_only_resolves_when_allow_is_possible() {
+    use serde_json::json;
+    let deny = json!({"client":"app","methods":["GET"],"origin":ORIGIN,"id":"deny","effect":"deny","ips":["8.0.0.1/32"]});
+    let allow =
+        json!({"client":"app","methods":["GET"],"origin":ORIGIN,"id":"allow","effect":"allow"});
+    let mut ip_allow = allow.clone();
+    ip_allow["ips"] = json!(["8.0.0.1/32"]);
+    for (rules, calls, error) in [
+        (json!([deny]), 0, Some(NoMatch)),
+        (json!([ip_allow]), 1, None),
+        (json!([allow, deny]), 1, Some(ExplicitDeny)),
+    ] {
+        let config =
+            json!({"schema_version":1,"policy_version":"p","mode":"enforce","rules":rules});
+        let policy = outbound_policy_core::Policy::parse_schema(&config.to_string())
+            .unwrap()
+            .compile()
+            .unwrap();
+        let g = Guard::new(policy, org(ORIGIN), DIRECT).unwrap();
+        let mut count = 0;
+        let result = g.plan(
+            "app",
+            "GET",
+            ORIGIN,
+            ORIGIN,
+            |_| {
+                count += 1;
+                answers(&["8.0.0.1"])
+            },
+            || Some(9),
+        );
+        assert_eq!((count, result.err()), (calls, error));
+    }
+}

@@ -1,16 +1,22 @@
 # outbound-policy
 
+[English](README.en.md)
+
 サーバーアプリから外部 API や Webhook への送信先を、HTTP クライアントごとに定義するライブラリです。送信先のホストだけでなく、ポート、HTTP メソッド、パス、IP アドレスも条件にできます。
+
+現在はソースから導入できる **0.1.0 のリリース候補**です。npm、crates.io、JetBrains Marketplace では未公開です。オフライン判定だけで実際の通信を遮断することはできません。
+
+[CLI](docs/cli.md) · [Node.js と PHP](docs/integrations.md) · [IntelliJ IDEA](docs/intellij.md) · [性能と検証範囲](docs/research/release-candidate.md) · [脆弱性の非公開報告](SECURITY.md)
 
 ## 請求通知の送信先を限定する
 
-たとえば、請求処理を担当する `billing` クライアントから、通知用 API への POST だけを許可するには、次のように設定します。
+専用 HTTPS クライアントで次の設定を使うと、`billing` から請求通知 API への POST だけが通常ルールを通過します。ほかのメソッドは送信前に遮断します。
 
 ```json
 {
   "schema_version": 1,
-  "policy_version": "billing-07",
-  "mode": "report_only",
+  "policy_version": "billing-08",
+  "mode": "enforce",
   "rules": [
     {
       "id": "invoice-notification",
@@ -24,23 +30,25 @@
 }
 ```
 
-この[設定例](examples/billing.json)では、同じホストでも `GET /v1/invoices` や `POST /v1/invoices/` は一致しません。パスを省略すると、すべてのパスが対象になります。
+この[設定例](examples/billing-enforce.json)では、同じホストでも `GET /v1/invoices` や `POST /v1/invoices/` は一致しません。パスを省略すると、すべてのパスが対象になります。
 
 ## CLI や Node.js で試す
 
 Rust stable を用意し、リポジトリのルートで次のコマンドを実行すると、設定例を検証できます。
 
 ```sh
-cargo run --locked -p outbound-policy-cli -- --json validate examples/billing.json
+cargo run --locked -p outbound-policy-cli -- --json validate examples/billing-enforce.json
 ```
 
 [CLI ガイド](docs/cli.md) では、送信せずに判定を試す方法や、保存したイベントから差分とルール候補を確認する方法を紹介します。
 
 [Node.js と PHP の利用ガイド](docs/integrations.md) には、Node.js での Wasm 判定と、両言語から専用の Rust クライアントで JSON Webhook を送る例があります。既存の fetch や Guzzle の通信には影響しません。
 
-## IntelliJ IDEA で評価器を確認する
+## IntelliJ IDEA で設定と送信先を確認する
 
-[試験版プラグイン](docs/intellij.md) を使うと、IntelliJ IDEA 2026.1 の Tools メニューから、手元の Rust CLI がサンプルの POST を許可し GET を拒否することを確認できます。対象は同梱のサンプルだけです。プロジェクトの通信を監視・制御する機能はありません。
+[IntelliJ IDEA 2026.1 向けプラグイン](docs/intellij.md) は、設定ファイルの補完・検証と、Java の HTTP リクエスト候補の検査に対応しています。ローカルの Rust CLI を使い、送信せずに判定理由と一致したルールを確認できます。静的に判定できない呼び出しは `UNKNOWN` と表示します。
+
+Tools メニューから保存済みの診断を開くと、送信先の一覧、新規・継続違反と未承認のルール候補を確認できます。プラグインはアプリの通信を制御せず、設定を自動変更しません。
 
 ## Rust で試す
 
@@ -59,7 +67,7 @@ GET  Deny  NoMatch
 
 `Policy::parse_schema(json)?.compile()?` で設定を検証し、`evaluate` にリクエストを渡します。明示的な拒否を優先し、一致するルールがなければ拒否します。IP 条件の判定に名前解決が必要な場合は `Pending`、入力が不正な場合は `Invalid` を返します。どちらも許可として扱わないでください。
 
-通常ルールの違反を実行時に遮断するには、`outbound-policy-https` の専用クライアントを使い、`mode` を `enforce` に変更します。上の例の `report_only` では、接続ガードを通過した違反リクエストも送信されます。
+上の例は `enforce` で遮断します。違反を観測する場合は [report_only の設定例](examples/billing.json) を使えます。**観測用の設定では接続ガードを通過した違反リクエストも送信されます。**
 
 ## Rust アプリで HTTPS 送信を制御する
 
@@ -77,7 +85,7 @@ use outbound_policy_https::{Bytes, HeaderValue, Method, Request};
 let mut request = Request::new(Method::Post, "https://notify.example/v1/invoices");
 request.content_type = Some(HeaderValue::from_static("application/json"));
 request.body = Bytes::from_static(br#"{"invoice":42}"#);
-let execution = client.send(request, &mut diagnostics, |event| {
+let execution = client.send(request, &diagnostics, |event| {
     serde_json::to_writer(std::io::stdout().lock(), event)
 }).await;
 ```
@@ -102,7 +110,7 @@ cargo run --locked -p outbound-policy-guard --example diagnostics
 
 出力の `policy_decision.verdict` は `allow` ですが、`guard_decision.block` は `address_forbidden`、送信結果は `not_sent` になります。
 
-診断は `Diagnostics::execute` に渡したコールバックで受け取れます。既定では宛先をローカルの別名で表示し、パス、クエリ、ヘッダー、本文は含めません。記録に失敗した場合は `Execution::audit` と `Diagnostics::dropped()` で確認できます。
+複数の送信で同じ `&Diagnostics` を共有できます。診断は `Diagnostics::execute` に渡したコールバックで受け取れます。既定では宛先をローカルの別名で表示し、パス、クエリ、ヘッダー、本文は含めません。記録に失敗した場合は `Execution::audit` と `Diagnostics::dropped()` で確認できます。
 
 ## 送信先を棚卸しする
 
