@@ -23,6 +23,10 @@
     <depends>com.intellij.modules.platform</depends>
     <depends optional="true" config-file="json.xml">com.intellij.modules.json</depends>
     <depends optional="true" config-file="java.xml">com.intellij.java</depends>
+    <extensions defaultExtensionNs="com.intellij">
+        <applicationConfigurable parentId="tools" id="dev.outboundpolicy.settings"
+            displayName="Outbound Policy" instance="dev.outboundpolicy.CliConfigurable"/>
+    </extensions>
     <actions>
         <action id="OutboundPolicy.Review" class="dev.outboundpolicy.ReviewAction" text="Outbound Policy: Review Local Reports…">
             <add-to-group group-id="ToolsMenu" anchor="last"/>

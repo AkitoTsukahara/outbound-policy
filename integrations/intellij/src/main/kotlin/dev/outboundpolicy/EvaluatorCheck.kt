@@ -11,7 +11,7 @@ internal object EvaluatorCheck {
         checkNotNull(javaClass.getResourceAsStream("fixtures/$name")).use { it.readBytes() }
 
     fun run(
-        executable: String? = System.getProperty("outbound.policy.cli"),
+        executable: String? = CliSettings.current(),
         timeoutMs: Long = 5000,
         cancelled: () -> Boolean = { false }
     ): CheckResult {
