@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - run: rustup target add wasm32-unknown-unknown
@@ -37,7 +37,7 @@ jobs:
           tar -xzf cli.tar.gz "$archive/wasm-bindgen"
           echo "$RUNNER_TEMP/$archive" >> "$GITHUB_PATH"
       - run: scripts/test-node.sh
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
       - name: Verify the same archive on Node 24
