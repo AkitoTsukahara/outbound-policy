@@ -1,5 +1,6 @@
 <idea-plugin>
     <extensions defaultExtensionNs="com.intellij">
+        <editorFactoryDocumentListener implementation="dev.outboundpolicy.PolicyChangeListener"/>
         <localInspection language="JAVA" shortName="OutboundHttpCandidate"
             displayName="Outbound HTTP request candidate" groupName="Outbound Policy"
             enabledByDefault="true" level="WARNING"
