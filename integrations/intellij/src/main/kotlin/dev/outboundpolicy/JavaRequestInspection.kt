@@ -3,6 +3,7 @@ package dev.outboundpolicy
 import com.google.gson.JsonElement
 import com.intellij.codeInspection.*
 import com.intellij.ide.trustedProjects.TrustedProjects
+import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.vfs.VFileProperty
 import com.intellij.psi.*
 import com.intellij.psi.util.InheritanceUtil
@@ -13,15 +14,17 @@ private data class Candidate(val location: PsiElement, val request: Observation?
 private val marker = Regex("""// outbound-policy-client: ([A-Za-z0-9._-]{1,64})""")
 private val sdkCalls = setOf("get", "post", "put", "delete", "patch", "request", "send", "sendAsync", "execute", "fetch")
 
+private fun PsiMethodCallExpression.canResolve() = !project.isDefault && !DumbService.isDumb(project)
+
 private fun PsiMethodCallExpression.isCollectionAccess(): Boolean {
-    if (project.isDefault) return false
+    if (!canResolve()) return false
     val owner = resolveMethod()?.containingClass ?: return false
     return InheritanceUtil.isInheritor(owner, "java.util.Map") ||
         InheritanceUtil.isInheritor(owner, "java.util.List")
 }
 
 private fun PsiMethodCallExpression.ownerIs(name: String): Boolean {
-    if (project.isDefault) return false
+    if (!canResolve()) return false
     val resolution = resolveMethodGenerics()
     return resolution.isValidResult && (resolution.element as? PsiMethod)?.containingClass?.qualifiedName == name
 }

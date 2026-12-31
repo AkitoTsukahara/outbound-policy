@@ -85,6 +85,16 @@ class InspectionTest : BasePlatformTestCase() {
         checkUnknown()
     }
 
+    fun testPolicyChangeScope() {
+        val policy = myFixture.addFileToProject("billing/$POLICY", "{}").virtualFile
+        val nearby = myFixture.addFileToProject("billing/Near.java", "class Near {}").virtualFile
+        val other = myFixture.addFileToProject("other/Far.java", "class Far {}").virtualFile
+        myFixture.openFileInEditor(other)
+        myFixture.openFileInEditor(nearby)
+        assertEquals(listOf(nearby), affectedJava(project, policy))
+        assertTrue(affectedJava(project, myFixture.addFileToProject("unused/$POLICY", "{}").virtualFile).isEmpty())
+    }
+
     fun testRequests() {
         addHttpTypes()
         myFixture.addFileToProject(POLICY, resource("fixtures/billing.json"))
