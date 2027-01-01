@@ -22,8 +22,11 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - run: rustup target add wasm32-unknown-unknown
-      - run: rustup component add rust-docs
+      - name: Install candidate Rust toolchain
+        run: |
+          version=$(cat scripts/npm-rust-version)
+          rustup toolchain install "$version" --profile minimal --component rust-docs --target wasm32-unknown-unknown
+          echo "RUSTUP_TOOLCHAIN=$version" >> "$GITHUB_ENV"
       - name: Prepare TypeScript consumer compiler
         run: |
           npm install --prefix "$RUNNER_TEMP/consumer" --ignore-scripts --no-audit --no-fund typescript@5.9.3
@@ -73,6 +76,15 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: rustup toolchain install stable --profile minimal
+      - name: Exercise the original Apple Silicon kit
+        if: runner.os == 'macOS' && github.event_name == 'push' && github.ref != 'refs/heads/main'
+        run: |
+          kit=outbound-policy-0.1.0-mac-arm64-a4d3765
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 2 "https://github.com/AkitoTsukahara/outbound-policy/releases/download/v0.1.0-rc.1/$kit.zip" -o kit.zip
+          echo "4b797ec140b22989a6040052fbe357932b5bdacec657b8a4ad90e63c93a1fb8c  kit.zip" | shasum -a 256 -c -
+          ditto -x -k kit.zip .
+          python3 "$GITHUB_WORKSPACE/scripts/check-macos-cli.py" "$kit/bin/outbound-policy"
       - name: Package and test extracted native binaries
         run: python3 scripts/release.py native-bundle
       - name: Record candidate digests
