@@ -129,10 +129,15 @@ def verify_npm(path):
 
 def verify_ide(path):
     with zipfile.ZipFile(path) as archive:
-        jars = [f for f in archive.namelist() if f.endswith(".jar")]
-        require(len(jars) == 1, "Review IDE dependencies")
+        jars = [entry.filename for entry in archive.infolist() if not entry.is_dir()]
+        require(jars == [f"outbound-policy-idea/lib/outbound-policy-idea-{VERSION}.jar"],
+                "Unexpected plugin payload")
         with zipfile.ZipFile(io.BytesIO(archive.read(jars[0]))) as plugin:
+            require(len(set(plugin.namelist())) == len(plugin.namelist()), "Duplicate plugin entry")
             xml = ET.fromstring(plugin.read("META-INF/plugin.xml"))
+            description = xml.findtext("description") or ""
+            require(all(text in description for text in ("Check CLI", "2026.3", "trusted project",
+                    "docs/intellij.en.md", "/issues", "/LICENSE")), "Missing setup or support information")
             require(xml.findtext("version") == VERSION and xml.findtext("id") == "dev.outboundpolicy.idea",
                     "IDE archive metadata mismatch")
             require(plugin.read("META-INF/LICENSE") == Path("LICENSE").read_bytes(), "Missing IDE license")
@@ -258,7 +263,15 @@ if __name__ == "__main__":
         bundle(native_only=True)
     elif sys.argv[1:] == ["bundle"]:
         bundle()
+    elif len(sys.argv) == 4 and sys.argv[1] == "ide-signed":
+        before, after = map(Path, sys.argv[2:])
+        verify_ide(before)
+        verify_ide(after)
+        with zipfile.ZipFile(before) as original, zipfile.ZipFile(after) as signed:
+            for entry in original.infolist():
+                if not entry.is_dir():
+                    require(original.read(entry) == signed.read(entry.filename), "Signed plugin payload changed")
     elif sys.argv[1:] == ["ide"]:
         verify_ide(IDE / f"build/distributions/outbound-policy-idea-{VERSION}.zip")
     elif sys.argv[1:]:
-        raise SystemExit("Usage: release.py [wasm|npm ARCHIVE|native|native-bundle|ide|bundle]")
+        raise SystemExit("Usage: release.py [wasm|npm ARCHIVE|native|native-bundle|ide|ide-signed ORIGINAL SIGNED|bundle]")

@@ -9,10 +9,12 @@
             <li>Check marked Java HTTP request builders against a local policy with Java support enabled.</li>
             <li>Compare saved reports and review unapproved rule suggestions without editing your policy.</li>
         </ul>
-        <p>Requires the matching outbound-policy CLI, installed separately on macOS or Linux x86-64.
-        Project inspection and report review require a trusted project. The plugin sends inputs to
+        <p>For IntelliJ IDEA 2026.3 on macOS or Linux x86-64. Build the matching outbound-policy
+        CLI separately with Rust and set its absolute path in Settings → Tools → Outbound Policy.
+        Use Check CLI to test the local setup before saving.</p>
+        <p>Project inspection and report review require a trusted project. The plugin sends inputs to
         the local CLI only. It does not intercept traffic or enforce policy at runtime.</p>
-        <p><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/intellij.md">Setup and privacy</a>
+        <p><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/intellij.en.md">Setup and privacy</a>
         · <a href="https://github.com/AkitoTsukahara/outbound-policy/issues">Support</a>
         · <a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/LICENSE">MIT license</a></p>
     ]]></description>
