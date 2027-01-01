@@ -17,7 +17,7 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     intellijPlatform {
         val sdk = providers.gradleProperty("localIdea").orNull
-        if (sdk == null) intellijIdea("2026.1") else local(sdk)
+        if (sdk == null) intellijIdea("2026.3.2") else local(sdk)
         testFramework(TestFrameworkType.Platform)
         bundledPlugin("com.intellij.java")
         bundledPlugin("com.intellij.modules.json")
@@ -29,8 +29,8 @@ intellijPlatform {
     buildSearchableOptions = false
     pluginConfiguration {
         ideaVersion {
-            sinceBuild = "261"
-            untilBuild = "261.*"
+            sinceBuild = "263"
+            untilBuild = "263.*"
         }
     }
 }

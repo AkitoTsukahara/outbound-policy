@@ -53,7 +53,7 @@ GET  Deny  NoMatch
 | 接続先の IP と TLS も検査して送る | [Rust HTTPS クライアント](docs/rust.md) |
 | 固定宛先に JSON を送る | [Node.js / PHP Webhook](docs/integrations.md) と同じ版の送信バイナリ |
 | 設定の検証や送信先の棚卸しをする | [CLI](docs/cli.md) · [期間比較](docs/inventory.md) |
-| Java の送信候補をエディターで調べる | [IntelliJ IDEA 2026.1 プラグイン](docs/intellij.md) |
+| Java の送信候補をエディターで調べる | [IntelliJ IDEA 2026.3 プラグイン](docs/intellij.md) |
 
 Rust アプリからは、クローンしたリポジトリをパス依存に指定します。次の例はアプリと `outbound-policy` が同じ親ディレクトリにある場合です。
 

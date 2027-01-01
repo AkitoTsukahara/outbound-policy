@@ -1,6 +1,6 @@
 # JetBrains Marketplace 提出前の確認
 
-対象は IntelliJ IDEA 2026.1（261.*）、macOS と Linux の x86_64。Windows、arm64、他製品の対応は表明しない。確認済みのビルドと制限は[検証記録](../research/marketplace-0.1.0.md)に記載する。以下はローカルでの検証手順であり、CI からは提出しない。
+対象は IntelliJ IDEA 2026.3（263.*）、macOS と Linux の x86_64。Windows、arm64、他製品の対応は表明しない。確認済みのビルドと制限は[検証記録](../research/marketplace-0.1.0.md)に記載する。以下はローカルでの検証手順であり、CI からは提出しない。
 
 ## 掲載情報
 

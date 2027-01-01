@@ -171,7 +171,7 @@ F03 は送信前の検査。実際の TLS 接続と応答は Rust クライア�
 
 | ID | 手順 | 合格条件 |
 |---|---|---|
-| I01 | IDEA 261 の ActionManager から登録 ID を取得し、Rust CLI で請求通知 2 件を一括評価 | アクションをロードできる。POST の explicit_allow とルール ID、GET の no_match と空のルール ID 一覧が一致 |
+| I01 | ZIP の対象が 263 ～ 263.* であることを照合し、IDEA 263 の ActionManager から登録 ID を取得し、Rust CLI で請求通知 2 件を一括評価 | アクションをロードできる。POST の explicit_allow とルール ID、GET の no_match と空のルール ID 一覧が一致 |
 | I02 | CLI 未指定、相対パス、ファイル欠落、出力の一部欠落、異常な終了コードを再現 | すべて UNKNOWN。CLI のエラーや部分的な許可を表示しない |
 | I03 | 応答しないテストプロセスを短い期限と明示的キャンセルで停止 | 待ち続けず UNKNOWN。実際の HTTP 送信なし |
 

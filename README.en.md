@@ -61,7 +61,7 @@ Explicit denies take precedence. Missing matches are denied. Treat `Pending` and
 
 - **Node.js 22 or later** — Follow the [source build steps](docs/integrations.md) and the [Node.js examples](packages/core/README.md). The offline evaluator returns a decision without opening a connection.
 - **JSON webhooks** — The [Node.js and PHP adapters](docs/integrations.md) launch a separate native sender. Use trusted absolute paths to the executable, profile and policy. A delivery status of `delivery_unknown` means the recipient may have received the request. Check before retrying.
-- **IntelliJ IDEA 2026.1** — Build the [plugin](docs/intellij.md) and CLI from the same commit. In Settings → Tools → Outbound Policy, select the trusted local CLI, run **Check CLI**, then apply. Mark Java files with a client ID to review request candidates. Treat UNKNOWN as unresolved. The plugin does not enforce runtime policy.
+- **IntelliJ IDEA 2026.3** — Build the [plugin](docs/intellij.md) and CLI from the same commit. In Settings → Tools → Outbound Policy, select the trusted local CLI, run **Check CLI**, then apply. Mark Java files with a client ID to review request candidates. Treat UNKNOWN as unresolved. The plugin does not enforce runtime policy.
 
 ## Deployment limits
 
