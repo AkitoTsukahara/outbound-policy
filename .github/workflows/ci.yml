@@ -22,8 +22,11 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - run: rustup target add wasm32-unknown-unknown
-      - run: rustup component add rust-docs
+      - name: Install candidate Rust toolchain
+        run: |
+          version=$(cat scripts/npm-rust-version)
+          rustup toolchain install "$version" --profile minimal --component rust-docs --target wasm32-unknown-unknown
+          echo "RUSTUP_TOOLCHAIN=$version" >> "$GITHUB_ENV"
       - name: Prepare TypeScript consumer compiler
         run: |
           npm install --prefix "$RUNNER_TEMP/consumer" --ignore-scripts --no-audit --no-fund typescript@5.9.3

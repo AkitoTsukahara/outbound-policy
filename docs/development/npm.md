@@ -9,6 +9,12 @@
 - 初回は権限を確認した担当者による対話認証と二要素認証を候補にする。継続配布の [Trusted Publishing](https://docs.npmjs.com/trusted-publishers/) は別途設定と検証が必要。CI は読み取りと試験だけを行う。
 - 承認後の変更案は package.json の private を外し、`"publishConfig": {"access": "public", "registry": "https://registry.npmjs.org/"}` を追加する。scripts/release.py の公開フラグ検査を承認した名称・版・配布先に限定して更新する。変更後は tgz が変わるため、全検証とハッシュの採取をやり直す。
 
+## 再現性の確認
+
+[指定版](../../scripts/npm-rust-version)の Rust と rust-docs を使う。Wasm の name セクションは配布物から除く。scripts/test-node.sh は全 12 ファイルの SHA-256 を表示し、tgz が[検証済み候補](../../scripts/npm-candidate.sha256)と違えば導入前に停止する。
+
+意図した変更でも、まず既存の値で試験して差分を確認する。各ファイルのハッシュと版、許諾を確認し、内容が同じなら梱包条件も調べる。クリーンな環境で再現してから SHA-256 ファイルの 1 行と[検証記録](../research/npm-0.1.0.md)を更新し、全試験と CI で照合する。CI では期待値を自動更新しない。
+
 ## 同一の tgz を二つの Node.js で試す
 
 [ビルド環境](../integrations.md)に加え、PHP 8 以降と検証用 TypeScript を用意する。クリーンなコミットで Rust の通常試験を実行し、Node.js 22 で次を実行する。インストールする TypeScript は検証専用で配布物には含めない。

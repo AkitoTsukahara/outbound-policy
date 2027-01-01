@@ -83,6 +83,8 @@ def notices(target, packages, destination):
 def wasm_notices():
     require(output("wasm-bindgen", "--version") == "wasm-bindgen 0.2.131",
             "Review wasm-bindgen CLI version and NOTICES.txt")
+    require(output("rustc", "-V").split()[1] == Path("scripts/npm-rust-version").read_text().strip(),
+            "Use the pinned npm Rust version (see docs/development/npm.md)")
     dest = NODE / "dist/THIRD_PARTY.txt"
     notices("wasm32-unknown-unknown", ["outbound-policy-wasm"], dest)
     docs = Path(output("rustc", "--print", "sysroot")) / "share/doc/rust"
@@ -109,12 +111,16 @@ def verify_npm(path):
             member = archive.getmember(name)
             require(member.isfile(), "Only regular npm files are allowed")
             data = archive.extractfile(member).read()
+            print(hashlib.sha256(data).hexdigest(), name)
             require(data == (NODE / name.removeprefix("package/")).read_bytes(), "Stale file: " + name)
             if name.endswith((".wasm", ".js")):
                 paths = [str(ROOT), str(Path.home()), os.getenv("CARGO_HOME"), "/var/folders/", "/Users/", "/home/"]
                 require(not any(p and p.encode() in data for p in paths), "Local path in " + name)
     require((NODE / "dist/LICENSE").read_bytes() == Path("LICENSE").read_bytes(), "MIT license mismatch")
-    print(hashlib.sha256(path.read_bytes()).hexdigest(), path.name)
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    print(digest, path.name)
+    require(digest == Path("scripts/npm-candidate.sha256").read_text().strip(),
+            "Unexpected npm candidate digest (see docs/development/npm.md)")
 
 
 def verify_ide(path):
