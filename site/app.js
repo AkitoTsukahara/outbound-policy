@@ -44,13 +44,13 @@ const repo = 'https://github.com/AkitoTsukahara/outbound-policy';
 const clone = 'git clone ' + repo + '.git\ncd outbound-policy\n';
 const guides = [
   ['cargo run --locked -p outbound-policy-core --example billing',
-    t('Git と Rust stable を用意します。', 'Install Git and stable Rust.'),
+    t('アプリには cargo add outbound-policy-core@0.1.0 で追加できます。以下の例では Git と Rust stable を使います。', 'Use cargo add outbound-policy-core@0.1.0 in your app. This example uses Git and stable Rust.'),
     t('POST は Allow、GET は Deny と表示されます。判定時に DNS や HTTP は使いません。', 'Expect Allow for POST and Deny for GET. Evaluation performs no DNS or HTTP requests.'), 'docs/rust.md'],
   ['cargo run --locked -p outbound-policy-cli -- --json evaluate examples/billing-enforce.json fixtures/observations.jsonl',
     t('Git と Rust stable を使い、保存したリクエストを一括評価します。', 'With Git and stable Rust, evaluate saved requests in a batch.'),
     t('JSON で2件の結果を返します。GET が拒否されるため終了コードは 1 です。', 'The JSON array contains two decisions. Exit code 1 indicates the denied GET.'), 'docs/cli.md'],
-  ['rustup target add wasm32-unknown-unknown\nrustup component add rust-docs\ncargo install wasm-bindgen-cli --version 0.2.131 --locked\nscripts/build-node.sh\nnode -e \'const {Policy} = require("./packages/core");\nconst p = new Policy(require("node:fs").readFileSync("examples/billing-enforce.json", "utf8"));\nconsole.log(p.evaluate({client:"billing", method:"POST", raw_url:"https://notify.example/v1/invoices"}));\np.close()\'',
-    t('Git、Rust stable、Python 3.9 以上、Node.js 22 以上を使用します。', 'Use Git, stable Rust, Python 3.9+ and Node.js 22+.'),
+  ['npm install @akito_tsukahara/outbound-policy@0.1.0\nnode -e \'const {Policy} = require("@akito_tsukahara/outbound-policy");\nconst p = new Policy(require("node:fs").readFileSync("examples/billing-enforce.json", "utf8"));\nconsole.log(p.evaluate({client:"billing", method:"POST", raw_url:"https://notify.example/v1/invoices"}));\np.close()\'',
+    t('Git、Node.js 22 以上、npmを使用します。', 'Use Git, Node.js 22+ and npm.'),
     t('Wasm 版の判定は allow です。既存の fetch は変更しません。', 'The Wasm evaluator returns allow. Existing fetch calls are unaffected.'), 'docs/integrations.md'],
   ['cargo build --locked -p outbound-policy-webhook\nphp integrations/php/test.php "$PWD/target/debug/outbound-policy-webhook"',
     t('Unix で Git、Rust stable、PHP 8 以上、Python 3 を使用します。', 'Use Git, stable Rust, PHP 8+ and Python 3 on Unix.'),

@@ -2,9 +2,19 @@
 
 [Issue #29](https://github.com/AkitoTsukahara/outbound-policy/issues/29) ｜ [初回検証のコミット](https://github.com/AkitoTsukahara/outbound-policy/commit/0a7e61148d51b696da550bd9156dd607315d780b) ｜ [再現・配布・非推奨化手順](../development/npm.md)
 
-**公開保留。** 技術試験は成功。公開主体と名称の最終確認が済むまで private を維持する。今回の候補に対して実際の公開、スコープ作成、タグ付けは行っていない。
+## 公開結果（2027-01-01 UTC）
 
-## 現在の候補（private）
+[PR #57](https://github.com/AkitoTsukahara/outbound-policy/pull/57) の[マージコミット](https://github.com/AkitoTsukahara/outbound-policy/commit/8a62afce3b7b567995aca7641214718038f21ff9) から、承認済みの [@akito_tsukahara/outbound-policy@0.1.0](https://www.npmjs.com/package/@akito_tsukahara/outbound-policy/v/0.1.0) を public で公開。latest は 0.1.0。
+
+- 承認前の同一スコープの候補との差分は package.json の公開設定のみ。Wasm を含む残り 11 ファイルは同一。
+- SHA-256 は `54d2ad001189c18bc7b02fd803c8f3b864c5b7f354e2ece07425aff816db1022`。[Linux CI](https://github.com/AkitoTsukahara/outbound-policy/actions/runs/53152083434/job/164593340616) と macOS で一致。公開後に npm pack で再取得し、候補とのバイト単位の一致と dist.integrity を確認。
+- 新規プロジェクトで npm install を実行し、ESM の POST 許可と CommonJS の GET 拒否を確認。再取得した tgz で Node.js 22.24.0 と 24.2.0、TypeScript 5.9.3 の .mts と .cts を試験し、両環境で 45 件の判定が Rust と一致した。
+
+## 承認前の検証
+
+当時の状態を以下に記録する。技術試験は成功。公開主体と名称の最終確認が済むまで private を維持する。今回の候補に対して実際の公開、スコープ作成、タグ付けは行っていない。
+
+## 承認前の候補（private）
 
 Cookie Inspector、CSP Inspector と同じスコープの `@akito_tsukahara/outbound-policy@0.1.0` を使用する。旧候補は未公開。新旧の全 12 ファイルを比較し、変更は package.json と README 内のパッケージ名だけで、Wasm と実行コード、型、許諾文は一致した。
 
@@ -39,6 +49,6 @@ Cookie Inspector、CSP Inspector と同じスコープの `@akito_tsukahara/outb
 - Cargo.lock に基づく通常・ビルド依存 48 件のうち MIT を選択可能なものが 29 件、Unicode-3.0 が 18 件、MIT または Apache-2.0 に Unicode-3.0 が加わるものが 1 件。ICU4X データと unicode-ident の Unicode 許諾、生成 JS の wasm-bindgen 帰属を確認した。対象クレート内の下位ディレクトリには LICENSE、LICENCE、NOTICE、COPYING で始まる追加ファイルは見つからなかった。
 - 標準ライブラリの帰属一覧と許諾文を追加した。検査は対象版の配布物に限る。別置きのネイティブ版を配布する場合はそちらの同梱物を別途確認する。
 
-## 残る確認
+## 承認前に残っていた確認
 
 旧スコープに対する照会結果は新しい候補の権限確認には使えない。名称の利用可否と商標、公開主体、スコープ所有者、公開権限、担当メンテナーと認証方式は未確定。公開用設定を反映した候補は別のハッシュになるため、承認後に再検証する。
