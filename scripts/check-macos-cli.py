@@ -2,7 +2,6 @@
 from datetime import datetime, timezone
 import hashlib
 import json
-import os
 from pathlib import Path
 import platform
 import signal
@@ -19,7 +18,10 @@ SAMPLE = {"op": "inspect", "policy": json.dumps({
 def check(path):
     if path.is_symlink() or hashlib.sha256(path.read_bytes()).hexdigest() != EXPECTED:
         raise SystemExit("Unexpected CLI digest or link")
-    quarantine = "com.apple.quarantine" in os.listxattr(path)
+    attrs = subprocess.run(["/usr/bin/xattr", path], capture_output=True, timeout=15)
+    if attrs.returncode:
+        raise SystemExit("Cannot inspect file attributes")
+    quarantine = b"com.apple.quarantine" in attrs.stdout.splitlines()
     print(f"SHA256 OK, quarantine={quarantine}", flush=True)
     subprocess.run(["codesign", "--verify", "--strict", path], check=True,
                    capture_output=True, timeout=15)
