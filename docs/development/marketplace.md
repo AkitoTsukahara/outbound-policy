@@ -44,7 +44,13 @@ scripts/verify-idea.sh target/idea-test-signatures/outbound-policy-idea-0.1.0-te
 - [再現ジョブ](../../.github/workflows/rc-macos.yml) は rc.1 の ZIP と CLI の SHA-256、隔離属性の有無、静的署名、版と固定入力への IDE 応答を検査する。ブラウザ取得後の M4 の挙動や GUI は別途確認する。
 - 実機で削除や拒否が起きた場合は再試行せず、UTC 時刻と OS のセキュリティ通知、管理製品の判定を確認する。共有は判定の種類と OS 版等に限る。属性削除や保護機能の無効化は行わない。隔離属性の有無や終了値だけで原因を決めない。
 
-### 実機でソースから確認する場合
+### 2026.3 用の検証キット（rc.2）
+
+[実機での非互換報告](https://github.com/AkitoTsukahara/outbound-policy/issues/48#issuecomment-8278652406) は 261.* が上限の rc.1 が対象。2026.3 では [#48 の手順](https://github.com/AkitoTsukahara/outbound-policy/issues/48) に従い rc.2 のみを使う。プラグインの版はどちらも 0.1.0 なので、外側のハッシュと内側のファイル名を照合する。
+
+再現ジョブの check-rc2 は公開済み ZIP のハッシュ、内側のプラグイン ID と 263 ～ 263.* の指定を照合する。空の HOME とシステム標準の PATH から同梱スクリプトを実行し、同梱 Rust によるビルド、版、固定入力への IDE 応答を確認する。ネットワークの物理的な切断、ブラウザ由来の隔離属性、IDE での証明書登録や GUI 操作は実機で確認する。
+
+### rc.1 のソースから個別に確認する場合
 
 ネットワークの使える開発端末で次を実行する。rc.1 と同一コミットのソースとロック済み依存を target/offline-cli にまとめる。社内検証用に限定し、公開物に含めない。
 
