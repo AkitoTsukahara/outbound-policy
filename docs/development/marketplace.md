@@ -44,7 +44,17 @@ scripts/verify-idea.sh target/idea-test-signatures/outbound-policy-idea-0.1.0-te
 - [再現ジョブ](../../.github/workflows/rc-macos.yml) は rc.1 の ZIP と CLI の SHA-256、隔離属性の有無、静的署名、版と固定入力への IDE 応答を検査する。ブラウザ取得後の M4 の挙動や GUI は別途確認する。
 - 実機で削除や拒否が起きた場合は再試行せず、UTC 時刻と OS のセキュリティ通知、管理製品の判定を確認する。共有は判定の種類と OS 版等に限る。属性削除や保護機能の無効化は行わない。隔離属性の有無や終了値だけで原因を決めない。
 
-### 実機でソースから確認する場合
+### 2026.3 用の検証キット
+
+[実機での非互換報告](https://github.com/AkitoTsukahara/outbound-policy/issues/48#issuecomment-8278652406) は 261.* が上限の rc.1 が対象。2026.3 では [#48 の手順](https://github.com/AkitoTsukahara/outbound-policy/issues/48) に従い v0.1.0 を使う。プラグインの版はどちらも 0.1.0 なので、外側のハッシュと内側のファイル名を照合する。
+
+[rc.2 の M4 検証](https://github.com/AkitoTsukahara/outbound-policy/issues/48#issuecomment-8278984415) では rustc が消失した。原因未確定。警告を受けた端末では同梱ツールを再実行しない。プラグイン単体での導入、CLI 未設定時の UNKNOWN、固定語補完を先に確認できる。CLI が必要な操作は、管理下で導入済みの Rust を利用できる場合に限り、展開先で `/bin/bash build-offline.sh --toolchain /absolute/path/to/rust/bin` を使う。rustup のプロキシではなく rustc と cargo 本体のあるディレクトリを指定する。
+
+再現ジョブの check-rc2 は公開済み rc.2 ZIP のハッシュ、内側のプラグイン ID と 263 ～ 263.* の指定を照合する。空の HOME とシステム標準の PATH からリポジトリの scripts/build-offline.sh を実行し、同梱 Rust（--bundled）と別途導入済みの Rust（--toolchain）でのビルド、版、固定入力への IDE 応答を確認する。ネットワークの物理的な切断、ブラウザ由来の隔離属性、IDE での証明書登録や GUI 操作は実機で確認する。
+
+rustc の status はホスト名照合を含まないシェルの終了値。present は実行直後のファイル有無。失敗時は host=not-checked とし、起動成功後の host=mismatch と区別する。どれも拒否の原因を示すものではない。
+
+### rc.1 のソースから個別に確認する場合
 
 ネットワークの使える開発端末で次を実行する。rc.1 と同一コミットのソースとロック済み依存を target/offline-cli にまとめる。社内検証用に限定し、公開物に含めない。
 

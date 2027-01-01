@@ -1,8 +1,8 @@
-name: Apple Silicon rc.1 reproduction
+name: Apple Silicon release kits
 on:
   workflow_dispatch:
   pull_request:
-    paths: ['scripts/check-macos-cli.py', 'scripts/prepare-offline-cli.sh', 'scripts/sign-macos-cli.sh', '.github/workflows/rc-macos.yml']
+    paths: ['scripts/build-offline.sh', 'scripts/test-offline-rustc.sh', 'scripts/check-macos-cli.py', 'scripts/prepare-offline-cli.sh', 'scripts/sign-macos-cli.sh', '.github/workflows/rc-macos.yml']
 permissions:
   contents: read
 jobs:
@@ -30,3 +30,42 @@ jobs:
           cd "$RUNNER_TEMP/outbound-policy-src-$commit"
           CARGO_HOME=$(mktemp -d) cargo build --frozen --release -p outbound-policy-cli
           target/release/outbound-policy --json --version | python3 -c 'import json, sys; assert json.load(sys.stdin) == {"version":"0.1.0","core":"0.1.0"}'
+  check-rc2:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Distinguish compiler exit, disappearance and host mismatch
+        run: /bin/bash scripts/test-offline-rustc.sh
+      - name: Verify the published rc.2 archive and plugin build range
+        working-directory: ${{ runner.temp }}
+        run: |
+          kit=outbound-policy-0.1.0-idea263-mac-arm64-offline
+          curl -fsSL --retry 2 "https://github.com/AkitoTsukahara/outbound-policy/releases/download/v0.1.0-rc.2/$kit.zip" -o kit.zip
+          echo "d4673974e58f434c4b25f9e16c726936bc1bb2fdc22560e97d930630a19c7aa4  kit.zip" | shasum -a 256 -c -
+          ditto -x -k kit.zip .
+          cd "$kit"
+          shasum -a 256 -c SHA256SUMS
+          python3 - <<'PY'
+          import io, zipfile, xml.etree.ElementTree as ET
+          with zipfile.ZipFile("plugin/outbound-policy-idea-0.1.0-263-test-signed.zip") as archive:
+              jar, = [name for name in archive.namelist() if name.endswith(".jar")]
+              with zipfile.ZipFile(io.BytesIO(archive.read(jar))) as plugin:
+                  xml = ET.fromstring(plugin.read("META-INF/plugin.xml"))
+          if xml.findtext("id") != "dev.outboundpolicy.idea" or xml.find("idea-version").attrib != {
+              "since-build": "263", "until-build": "263.*"
+          }:
+              raise SystemExit("Unexpected plugin ID or IntelliJ build range")
+          PY
+      - name: Build with the bundled Rust toolchain and check CLI and IDE responses
+        working-directory: ${{ runner.temp }}/outbound-policy-0.1.0-idea263-mac-arm64-offline
+        run: |
+          test "$(uname -m)" = arm64
+          env -i HOME="$(mktemp -d)" PATH=/usr/bin:/bin:/usr/sbin:/sbin /bin/bash "$GITHUB_WORKSPACE/scripts/build-offline.sh" --bundled
+      - name: Check an independently installed toolchain without launching the bundled compiler
+        working-directory: ${{ runner.temp }}/outbound-policy-0.1.0-idea263-mac-arm64-offline
+        run: |
+          tools=$(dirname "$(rustup which rustc)")
+          env -i HOME="$(mktemp -d)" PATH=/usr/bin:/bin:/usr/sbin:/sbin /bin/bash "$GITHUB_WORKSPACE/scripts/build-offline.sh" --toolchain "$tools"
