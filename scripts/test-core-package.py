@@ -65,8 +65,11 @@ def main():
         require((CORE / path).read_bytes() == (ROOT / source).read_bytes(), "Drift: " + path)
     metadata = ["metadata", "--offline", "--format-version", "1"]
     workspace = json.loads(cargo(ROOT, *metadata, "--locked", "--no-deps"))
-    require(all(p["publish"] == [] for p in workspace["packages"]), "Keep publishing disabled")
+    for p in workspace["packages"]:
+        allowed = ["crates-io"] if p["name"] == NAME and p["version"] == "0.1.0" else []
+        require(p["publish"] == allowed, "Unexpected registry or package")
     core, = (p for p in workspace["packages"] if p["name"] == NAME)
+    require(core["version"] == "0.1.0", "Review approved core version")
     stem = NAME + "-" + core["version"]
     dest = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")).resolve() / "core-candidates"
     with tempfile.TemporaryDirectory() as tmp:
@@ -74,10 +77,6 @@ def main():
         os.environ["CARGO_TARGET_DIR"] = str(work / "target")
         stage = work / "stage"
         shutil.copytree(CORE, stage, ignore=shutil.ignore_patterns("target", ".git", ".cargo"))
-        manifest = stage / "Cargo.toml"
-        text = manifest.read_text()
-        require(text.count("publish = false") == 1, "Review the publication guard")
-        manifest.write_text(text.replace("publish = false", 'publish = ["crates-io"]'))
         # Prune unrelated workspace packages before locking the standalone build.
         shutil.copyfile(ROOT / "Cargo.lock", stage / "Cargo.lock")
         cargo(stage, *metadata)

@@ -6,7 +6,7 @@ Define which HTTP destinations each server-side client can use. Rules match a cl
 
 [Interactive demo](https://akitotsukahara.github.io/outbound-policy/?lang=en#playground) · [Rust](docs/rust.md) · [CLI](docs/cli.md) · [日本語](README.md)
 
-Download the [0.1.0 source and Apple Silicon test kit](https://github.com/AkitoTsukahara/outbound-policy/releases/tag/v0.1.0) from GitHub Releases. Packages on npm, crates.io and JetBrains Marketplace are pending. The examples below use reserved hostnames and run without sending HTTP requests.
+Download the [0.1.0 source and Apple Silicon test kit](https://github.com/AkitoTsukahara/outbound-policy/releases/tag/v0.1.0) from GitHub Releases. The IDE plugin is pending release on JetBrains Marketplace. The examples below use reserved hostnames and run without sending HTTP requests.
 
 ## Try a billing notification
 
@@ -29,11 +29,11 @@ The [Rust example](crates/core/examples/billing.rs) evaluates both requests loca
 
 ## Add the Rust library
 
-With your app and this checkout in sibling directories, add the path dependency to your app’s Cargo.toml. Copy [billing-enforce.json](examples/billing-enforce.json) next to Cargo.toml, put the Rust code below in src/main.rs and run `cargo run`.
+Add the [core crate](https://crates.io/crates/outbound-policy-core) to your app’s Cargo.toml. Copy [billing-enforce.json](examples/billing-enforce.json) next to Cargo.toml, put the Rust code below in src/main.rs and run `cargo run`.
 
 ```toml
 [dependencies]
-outbound-policy-core = { path = "../outbound-policy/crates/core" }
+outbound-policy-core = "0.1.0"
 ```
 
 ```rust
@@ -59,7 +59,7 @@ Explicit denies take precedence. Missing matches are denied. Treat `Pending` and
 
 ## Other integrations
 
-- **Node.js 22 or later** — Follow the [source build steps](docs/integrations.md) and the [Node.js examples](packages/core/README.md). The offline evaluator returns a decision without opening a connection.
+- **Node.js 22 or later** — Run `npm install @akito_tsukahara/outbound-policy@0.1.0` and try the [Node.js examples](packages/core/README.md). The offline evaluator returns a decision without opening a connection.
 - **JSON webhooks** — The [Node.js and PHP adapters](docs/integrations.md) launch a separate native sender. Use trusted absolute paths to the executable, profile and policy. A delivery status of `delivery_unknown` means the recipient may have received the request. Check before retrying.
 - **IntelliJ IDEA 2026.3** — Build the [plugin](docs/intellij.md) and CLI from the same commit. In Settings → Tools → Outbound Policy, select the trusted local CLI, run **Check CLI**, then apply. Mark Java files with a client ID to review request candidates. Treat UNKNOWN as unresolved. The plugin does not enforce runtime policy.
 

@@ -4,10 +4,10 @@
 
 ## 公開判断
 
-- 承認までは `private: true` を保つ。公開レジストリでの 404 や GitHub の所有者名から [npm のスコープ](https://docs.npmjs.com/about-scopes/) の所有権を判断しない。
+- 版ごとに公開承認を確認する。公開レジストリでの 404 や GitHub の所有者名から [npm のスコープ](https://docs.npmjs.com/about-scopes/) の所有権を判断しない。
 - 公開主体と対象地域を確定し、名称・商標の衝突を確認する。npm の管理画面でスコープ所有者、公開担当者の権限、保守と緊急対応を担当するアカウントを照合する。記録にトークンや認証コードを含めない。
 - 初回は権限を確認した担当者による対話認証と二要素認証を候補にする。継続配布の [Trusted Publishing](https://docs.npmjs.com/trusted-publishers/) は別途設定と検証が必要。CI は読み取りと試験だけを行う。
-- 承認後の変更案は package.json の private を外し、`"publishConfig": {"access": "public", "registry": "https://registry.npmjs.org/"}` を追加する。scripts/release.py の公開フラグ検査を承認した名称・版・配布先に限定して更新する。変更後は tgz が変わるため、全検証とハッシュの採取をやり直す。
+- package.json の publishConfig は `"publishConfig": {"access": "public", "registry": "https://registry.npmjs.org/"}` に限定する。scripts/release.py の公開フラグ検査を承認した名称・版・配布先に限定して更新する。変更後は tgz が変わるため、全検証とハッシュの採取をやり直す。
 
 ## 再現性の確認
 

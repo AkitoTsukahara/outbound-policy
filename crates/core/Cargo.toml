@@ -12,7 +12,7 @@ keywords = ["http", "policy", "egress", "allowlist", "offline"]
 categories = ["network-programming", "config"]
 license = "MIT"
 include = ["src/**", "tests/*.rs", "examples/*.rs", "fixtures/*", "README.md", "LICENSE"]
-publish = false
+publish = ["crates-io"]
 
 [dependencies]
 ipnet = "2"
