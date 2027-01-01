@@ -4,7 +4,15 @@
 
 **公開保留。** 技術試験は成功。公開主体と名称の最終確認が済むまで private を維持する。今回の候補に対して実際の公開、スコープ作成、タグ付けは行っていない。
 
-## 候補と試験結果
+## #29 の再検証候補（private）
+
+以前のローカル候補（下表）と CI の tgz（SHA-256 先頭 69114e8b）は異なっていた。ローカルで Rust 1.101.0 を 1.100.1 に変えると Wasm、標準ライブラリの帰属一覧、第三者許諾の 3 点が変化した。Rust 1.101.0 に統一すると macOS と Linux の差は Wasm だけに絞れた。wasm-bindgen 0.2.131 の --remove-name-section を指定すると両環境で同じ tgz になった。旧ローカル版との Wasm セクション比較でも変更は name のみ。
+
+- 現在の tgz は 274,263 バイト、展開後 3,384,094 バイト。SHA-256 は `d070c0e94c7795f2ab98c8c4d621766e11edcff96c0e802e34b809a28bdcb14c`。
+- オフライン dry-run の integrity は `sha512-lwW61gcQa4+LcjNxqLMOOZju2FDgI7BENbnKe4mCjz5bB5nljuVWWw1Rr0voR1J4SXkzDRWUTyIqC33KEH/63g==`。ファイルからの再計算と一致。
+- [PR #51](https://github.com/AkitoTsukahara/outbound-policy/pull/51) で検証。承認後に private を外すと内容が変わるため、この値は公開版に流用しない。
+
+## 旧候補と試験結果（0a7e611）
 
 | 項目 | 結果 |
 |---|---|
