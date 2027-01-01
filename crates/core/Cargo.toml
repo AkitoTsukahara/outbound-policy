@@ -2,7 +2,16 @@
 name = "outbound-policy-core"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.88"
+description = "Evaluate outbound HTTP request policies offline by client, origin, method, path and IP address"
+repository = "https://github.com/AkitoTsukahara/outbound-policy"
+homepage = "https://akitotsukahara.github.io/outbound-policy/"
+documentation = "https://docs.rs/outbound-policy-core"
+readme = "README.md"
+keywords = ["http", "policy", "egress", "allowlist", "offline"]
+categories = ["network-programming", "config"]
 license = "MIT"
+include = ["src/**", "tests/*.rs", "examples/*.rs", "fixtures/*", "README.md", "LICENSE"]
 publish = false
 
 [dependencies]

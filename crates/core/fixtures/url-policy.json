@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "policy_version": "test",
+  "mode": "enforce",
+  "rules": [
+    {
+      "id": "api",
+      "origin": "https://api.example.com",
+      "client": "test",
+      "methods": [
+        "GET"
+      ],
+      "effect": "allow"
+    },
+    {
+      "id": "idn",
+      "origin": "https://xn--bcher-kva.example",
+      "client": "test",
+      "methods": [
+        "GET"
+      ],
+      "effect": "allow"
+    },
+    {
+      "id": "v6",
+      "origin": "https://[2001:db8::1]",
+      "client": "test",
+      "methods": [
+        "GET"
+      ],
+      "effect": "allow"
+    },
+    {
+      "id": "plain",
+      "origin": "http://plain.example",
+      "client": "test",
+      "methods": [
+        "GET"
+      ],
+      "effect": "allow"
+    }
+  ]
+}

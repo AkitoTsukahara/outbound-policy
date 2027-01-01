@@ -26,12 +26,12 @@ const URL: &str = "https://api.example.com/v1";
 
 #[test]
 fn u01_to_u05_url_cases() {
-    let policy = Policy::parse_schema(include_str!("../../../fixtures/url-policy.json"))
+    let policy = Policy::parse_schema(include_str!("../fixtures/url-policy.json"))
         .unwrap()
         .compile()
         .unwrap();
     let cases: Vec<(String, String)> =
-        serde_json::from_str(include_str!("../../../fixtures/urls.json")).unwrap();
+        serde_json::from_str(include_str!("../fixtures/urls.json")).unwrap();
     for (index, (url, reason)) in cases.iter().enumerate() {
         let result = policy.evaluate(&request(url));
         assert_eq!(json!(result.reason), json!(reason), "URL case {index}");

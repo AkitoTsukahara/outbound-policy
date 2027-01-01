@@ -9,7 +9,7 @@
 | npm | `@akito_tsukahara/outbound-policy`。同一版の Rust コアを含む Wasm、JS、型、MIT と帰属。Webhook は別置きの実行ファイルが必要 | スコープの所有・公開権限、名称、README、同梱物と Node 22 以降での導入を確認。初回公開承認まで private を維持 |
 | CLI | OS・CPU 別の tar.gz に Rust コアをリンクした評価 CLI と Webhook、PHP ラッパー、ライセンス、報告手順を収録 | 各機種で実行・権限・署名・配布先を検証。GitHub Releases を候補とし、SHA-256 と対象環境を併記 |
 | IntelliJ IDEA | `dev.outboundpolicy.idea` の ZIP に JVM クラス、固定例、MIT を同梱。CLI は別の同一版を絶対パスで指定する。IDE 内から自動取得しない | [Marketplace の提出手順](marketplace.md) で ID・表示名・ベンダー権限・説明・署名を確認。Plugin Verifier と実際の対象 IDE で ZIP 導入、権限、キャンセル、互換性を確認 |
-| crates.io | 初回は `outbound-policy-core` のみ（[#53](https://github.com/AkitoTsukahara/outbound-policy/issues/53)） | 名称・権限、README、許諾、展開した .crate 単体での試験と導入を確認。承認まで全 7 crate の publish = false を維持 |
+| [crates.io](crates-io.md) | 初回は `outbound-policy-core` のみ（[#53](https://github.com/AkitoTsukahara/outbound-policy/issues/53)） | 名称・権限、README、許諾、展開した .crate 単体での試験と導入を確認。承認まで全 7 crate の publish = false を維持 |
 
 Rust、npm、Gradle は当面同じバージョンにそろえる。スキーマ版と利用者の policy_version は別管理。バージョン変更時は検査対象のマニフェスト、導入例と期待するファイル名をまとめて更新する。自己診断の成功だけでは全 API の互換性は保証されない。
 

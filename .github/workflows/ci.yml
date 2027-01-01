@@ -15,6 +15,18 @@ jobs:
       - run: python3 scripts/release.py native
       - run: scripts/test-isolated.sh
       - run: MUTATION_ROUNDS=100000 cargo +stable test --locked --release -p outbound-policy-core --test mutation -- --nocapture
+  core-package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.88.0 --profile minimal
+      - run: cargo fetch --locked
+      - name: Test standalone archive and consumer on the minimum Rust version
+        env:
+          RUSTUP_TOOLCHAIN: 1.88.0
+        run: python3 scripts/test-core-package.py
   bindings:
     runs-on: ubuntu-latest
     steps:
