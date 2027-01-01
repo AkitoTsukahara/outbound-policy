@@ -5,6 +5,18 @@ cd "$(dirname "$0")/.."
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 
+sample=$(TMPDIR="$scratch" scripts/prepare-idea-sample.sh)
+javac --release 21 -d "$scratch/classes" "$sample/src/Billing.java"
+cmp examples/billing.json "$sample/src/outbound-policy.json"
+reports="$sample/reports"
+target/release/outbound-policy --json diff \
+  "$reports/policy-1.json" "$reports/scope-1.json" "$reports/events-1.jsonl" \
+  "$reports/policy-2.json" "$reports/scope-2.json" "$reports/events-2.jsonl" |
+  python3 -c 'import json, sys
+result = json.load(sys.stdin)
+if result["violation_incomparable"] or not result["difference"]["changes"]:
+    sys.exit("Expected comparable sample reports with changes")'
+
 fetch_tool() {
   curl --fail --silent --show-error --retry 3 "https://repo.maven.apache.org/maven2/org/jetbrains/$1" -o "$2"
   printf '%s  %s\n' "$3" "$2" | shasum -a 256 -c -
