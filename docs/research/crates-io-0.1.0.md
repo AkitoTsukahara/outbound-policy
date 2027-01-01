@@ -2,7 +2,17 @@
 
 [Issue #53](https://github.com/AkitoTsukahara/outbound-policy/issues/53) ｜ [検証対象](https://github.com/AkitoTsukahara/outbound-policy/commit/743911e24ae43f658362ee9cffeb26cad22705f4) ｜ [再現・承認・配布手順](../development/crates-io.md)
 
-**公開保留。** GitHub の v0.1.0 とは別の配布候補。crate 単体でビルドできるように整備した後のコミットを使用した。全 7 crate が公開禁止のままで、今回の検証では登録・タグ作成を行っていない。
+## 公開結果（2027-01-01 UTC）
+
+[PR #57](https://github.com/AkitoTsukahara/outbound-policy/pull/57) の[マージコミット](https://github.com/AkitoTsukahara/outbound-policy/commit/8a62afce3b7b567995aca7641214718038f21ff9) から、承認済みの [outbound-policy-core 0.1.0](https://crates.io/crates/outbound-policy-core/0.1.0) を公開。所有者は [AkitoTsukahara](https://crates.io/users/AkitoTsukahara)。ほかの 6 crate は対象外。
+
+- Cargo 1.101.0 で作成した最終版は、事前検証した 22 ファイルにコミット情報 `.cargo_vcs_info.json` だけを追加したもの。
+- SHA-256 は `b5901c8e9e8f35f34b26907a6876be566c3c58d96bc739cfde64b94eb36d6451`。配布物を再取得し、公開直前のファイル、レジストリのチェックサム、利用側の Cargo.lock と照合した。
+- 空の Cargo キャッシュと新規プロジェクトで `cargo add outbound-policy-core@=0.1.0` を実行。配布版 README の例で POST の許可と GET の拒否を確認。[docs.rs](https://docs.rs/outbound-policy-core/0.1.0/outbound_policy_core/) の API 文書も確認した。
+
+## 承認前の検証
+
+当時の状態を以下に記録する。GitHub の v0.1.0 とは別の配布候補。crate 単体でビルドできるように整備した後のコミットを使用した。全 7 crate が公開禁止のままで、今回の検証では登録・タグ作成を行っていない。
 
 ## 公開主体の確認（2027-01-01 UTC）
 
@@ -38,4 +48,4 @@ Rust / Cargo 1.88.0 でも 22 ファイルの名前と内容はすべて同一�
 
 ## 検証範囲
 
-[試験 R21](verification.md) を Rust 1.88.0、1.101.0 で実施。展開後の試験 14 件と文書試験 1 件、API 文書生成、請求通知の POST 許可・GET 拒否、新しい利用側からの README 例が成功した。R01 は共有入力 12 件を 3 モードで照合した。CI で共有データや MIT 本文のずれ、同梱ファイルの過不足を拒否する。公開後のレジストリからの導入と docs.rs の結果確認は未実施。
+[試験 R21](verification.md) を Rust 1.88.0、1.101.0 で実施。展開後の試験 14 件と文書試験 1 件、API 文書生成、請求通知の POST 許可・GET 拒否、新しい利用側からの README 例が成功した。R01 は共有入力 12 件を 3 モードで照合した。CI で共有データや MIT 本文のずれ、同梱ファイルの過不足を拒否する。公開後の確認結果は冒頭に記載した。
