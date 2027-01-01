@@ -13,11 +13,11 @@ mkdir -p target/npm
 (cd packages/core && npm pack --offline --ignore-scripts --pack-destination ../../target/npm)
 ```
 
-利用するアプリで `npm install --offline --ignore-scripts --no-audit /path/to/outbound-policy/target/npm/outbound-policy-core-0.1.0.tgz` を実行します。[請求通知の設定](../examples/billing.json) をアプリに置き、次のコードを .mjs で実行します。
+利用するアプリで `npm install --offline --ignore-scripts --no-audit /path/to/outbound-policy/target/npm/akito_tsukahara-outbound-policy-0.1.0.tgz` を実行します。[請求通知の設定](../examples/billing.json) をアプリに置き、次のコードを .mjs で実行します。
 
 ```js
 import { readFileSync } from 'node:fs';
-import { Policy } from '@outbound-policy/core';
+import { Policy } from '@akito_tsukahara/outbound-policy';
 
 const policy = new Policy(readFileSync('billing.json', 'utf8'));
 try {
@@ -50,7 +50,7 @@ target/release/outbound-policy-webhook --version
 **postJson を呼ぶと送信を試みます。** 次の例はビルド元の絶対パスを指定し、[ループバック宛てのプロファイル](../fixtures/webhook.json) と [enforce 設定](../fixtures/webhook-policy.json) で遮断を確認します。
 
 ```js
-import { postJson } from '@outbound-policy/core/webhook';
+import { postJson } from '@akito_tsukahara/outbound-policy/webhook';
 const root = '/path/to/outbound-policy';
 const result = await postJson({
   binary: root + '/target/release/outbound-policy-webhook',

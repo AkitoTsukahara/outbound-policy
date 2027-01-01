@@ -101,7 +101,7 @@ def verify_npm(path):
     allowed = {"README.md", "package.json", "NOTICES.txt", "index.js", "index.d.ts",
                "webhook.js", "webhook.d.ts", "dist/bindings.js", "dist/bindings_bg.wasm",
                "dist/THIRD_PARTY.txt", "dist/COPYRIGHT-library.html", "dist/LICENSE"}
-    require(PACKAGE["name"] == "@outbound-policy/core" and not PACKAGE.get("scripts")
+    require(PACKAGE["name"] == "@akito_tsukahara/outbound-policy" and not PACKAGE.get("scripts")
             and not PACKAGE.get("dependencies"), "Unexpected npm package configuration")
     with tarfile.open(path) as archive:
         names = archive.getnames()

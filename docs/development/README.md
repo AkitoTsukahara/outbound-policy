@@ -29,7 +29,7 @@ cargo test --workspace --locked
 - [コア API・配布の決定事項](../../ARCHITECTURE.md) · [ロードマップ](../../ROADMAP.md)
 - [競合 OSS 比較](../research/oss-comparison.md) · [実測結果と受け入れ試験](../research/verification.md)
 
-[MIT License](../../LICENSE)。npm への初回公開は互換性と配布手順の検証後に行います。crates.io への公開は未定です。
+[MIT License](../../LICENSE)。[npm](npm.md) と Rust コアの crates.io 初回公開（[#53](https://github.com/AkitoTsukahara/outbound-policy/issues/53)）を準備しています。検証後、承認を得てから公開します。
 
 ## 依存関係の更新
 
