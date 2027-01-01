@@ -1,11 +1,11 @@
 # npm 初回公開の確認手順
 
-[Issue #29](https://github.com/AkitoTsukahara/outbound-policy/issues/29) の候補は `@outbound-policy/core`。オフライン評価と、別途ビルドした同版の実行ファイルを呼び出す Webhook を提供する。設定例と実行ファイルの照合方法は[利用ガイド](../integrations.md)を参照。
+[Issue #29](https://github.com/AkitoTsukahara/outbound-policy/issues/29) の候補は `@akito_tsukahara/outbound-policy`。オフライン評価と、別途ビルドした同版の実行ファイルを呼び出す Webhook を提供する。設定例と実行ファイルの照合方法は[利用ガイド](../integrations.md)を参照。
 
 ## 公開判断
 
 - 承認までは `private: true` を保つ。公開レジストリでの 404 や GitHub の所有者名から [npm のスコープ](https://docs.npmjs.com/about-scopes/) の所有権を判断しない。
-- 公開主体と対象地域を確定し、名称・商標の衝突を確認する。npm の管理画面で組織所有者、公開担当者の権限、保守と緊急対応を担当するアカウントを照合する。記録にトークンや認証コードを含めない。
+- 公開主体と対象地域を確定し、名称・商標の衝突を確認する。npm の管理画面でスコープ所有者、公開担当者の権限、保守と緊急対応を担当するアカウントを照合する。記録にトークンや認証コードを含めない。
 - 初回は権限を確認した担当者による対話認証と二要素認証を候補にする。継続配布の [Trusted Publishing](https://docs.npmjs.com/trusted-publishers/) は別途設定と検証が必要。CI は読み取りと試験だけを行う。
 - 承認後の変更案は package.json の private を外し、`"publishConfig": {"access": "public", "registry": "https://registry.npmjs.org/"}` を追加する。scripts/release.py の公開フラグ検査を承認した名称・版・配布先に限定して更新する。変更後は tgz が変わるため、全検証とハッシュの採取をやり直す。
 
@@ -23,7 +23,7 @@
 npm install --prefix "$PWD/target/consumer" --ignore-scripts --no-audit --no-fund typescript@5.9.3
 export TSC="$PWD/target/consumer/node_modules/.bin/tsc"
 scripts/test-node.sh
-archive="$PWD/target/npm/outbound-policy-core-0.1.0.tgz"
+archive="$PWD/target/npm/akito_tsukahara-outbound-policy-0.1.0.tgz"
 shasum -a 256 "$archive" > target/npm/SHA256SUMS
 ```
 
@@ -46,6 +46,6 @@ shasum -a 256 -c target/npm/SHA256SUMS
 
 ## 配布後の確認と問題版の扱い
 
-公開後に `npm view @outbound-policy/core@0.1.0 dist.integrity dist.tarball` で確認し、空の作業先で `npm pack @outbound-policy/core@0.1.0 --ignore-scripts` したファイルを承認済みハッシュと照合する。対象コミットで取得した tgz の絶対パスを scripts/test-node.sh に渡して再検証する。
+公開後に `npm view @akito_tsukahara/outbound-policy@0.1.0 dist.integrity dist.tarball` で確認し、空の作業先で `npm pack @akito_tsukahara/outbound-policy@0.1.0 --ignore-scripts` したファイルを承認済みハッシュと照合する。対象コミットで取得した tgz の絶対パスを scripts/test-node.sh に渡して再検証する。
 
-不一致や障害時は後続の公開を停止し、影響範囲と回避策を確認する。権限を持つ担当者が [npm deprecate](https://docs.npmjs.com/cli/v11/commands/npm-deprecate/) で対象版だけに案内を付ける。例は `npm deprecate '@outbound-policy/core@0.1.0' 'Do not use this release. See the project advisory.'`。同じ版を差し替えず、修正版を新しい版で再検証する。
+不一致や障害時は後続の公開を停止し、影響範囲と回避策を確認する。権限を持つ担当者が [npm deprecate](https://docs.npmjs.com/cli/v11/commands/npm-deprecate/) で対象版だけに案内を付ける。例は `npm deprecate '@akito_tsukahara/outbound-policy@0.1.0' 'Do not use this release. See the project advisory.'`。同じ版を差し替えず、修正版を新しい版で再検証する。

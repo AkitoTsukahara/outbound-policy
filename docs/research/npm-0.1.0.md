@@ -1,14 +1,22 @@
 # npm 0.1.0 の公開判断
 
-[Issue #29](https://github.com/AkitoTsukahara/outbound-policy/issues/29) ｜ [検証したコミット](https://github.com/AkitoTsukahara/outbound-policy/commit/0a7e61148d51b696da550bd9156dd607315d780b) ｜ [再現・配布・非推奨化手順](../development/npm.md)
+[Issue #29](https://github.com/AkitoTsukahara/outbound-policy/issues/29) ｜ [初回検証のコミット](https://github.com/AkitoTsukahara/outbound-policy/commit/0a7e61148d51b696da550bd9156dd607315d780b) ｜ [再現・配布・非推奨化手順](../development/npm.md)
 
 **公開保留。** 技術試験は成功。公開主体と名称の最終確認が済むまで private を維持する。今回の候補に対して実際の公開、スコープ作成、タグ付けは行っていない。
 
-## #29 の再検証候補（private）
+## 現在の候補（private）
+
+Cookie Inspector、CSP Inspector と同じスコープの `@akito_tsukahara/outbound-policy@0.1.0` を使用する。旧候補は未公開。新旧の全 12 ファイルを比較し、変更は package.json と README 内のパッケージ名だけで、Wasm と実行コード、型、許諾文は一致した。
+
+- `akito_tsukahara-outbound-policy-0.1.0.tgz` は 274,269 バイト、展開後 3,384,149 バイト。
+- SHA-256 は `1083f9e86c1ad952d89c012c15652abd12fd5f1d96ebb6d9584861e8a0fe6281`。
+- オフライン dry-run の integrity は `sha512-t6v5QbpKin5BvciJ70aY2EHIwpLnkmQp9PQSThr2iIPfd1h5U4MU7QPM7HOPiEZ8hoPfE3K9E8w+gz9rGHWZ8Q==`。ファイルからの再計算と一致。
+
+## 旧スコープの再検証（PR #51）
 
 以前のローカル候補（下表）と CI の tgz（SHA-256 先頭 69114e8b）は異なっていた。ローカルで Rust 1.101.0 を 1.100.1 に変えると Wasm、標準ライブラリの帰属一覧、第三者許諾の 3 点が変化した。Rust 1.101.0 に統一すると macOS と Linux の差は Wasm だけに絞れた。wasm-bindgen 0.2.131 の --remove-name-section を指定すると両環境で同じ tgz になった。旧ローカル版との Wasm セクション比較でも変更は name のみ。
 
-- 現在の tgz は 274,263 バイト、展開後 3,384,094 バイト。SHA-256 は `d070c0e94c7795f2ab98c8c4d621766e11edcff96c0e802e34b809a28bdcb14c`。
+- 当時の tgz は 274,263 バイト、展開後 3,384,094 バイト。SHA-256 は `d070c0e94c7795f2ab98c8c4d621766e11edcff96c0e802e34b809a28bdcb14c`。
 - オフライン dry-run の integrity は `sha512-lwW61gcQa4+LcjNxqLMOOZju2FDgI7BENbnKe4mCjz5bB5nljuVWWw1Rr0voR1J4SXkzDRWUTyIqC33KEH/63g==`。ファイルからの再計算と一致。
 - [PR #51](https://github.com/AkitoTsukahara/outbound-policy/pull/51) で検証。承認後に private を外すと内容が変わるため、この値は公開版に流用しない。
 
@@ -33,4 +41,4 @@
 
 ## 残る確認
 
-公開レジストリでの名称照会は 404、npm whoami は ENEEDAUTH。組織・ユーザーの公開ページ照会も 403 で所有を確認できなかった。名称の利用可否と商標、公開主体、スコープ所有者、公開権限、担当メンテナーと認証方式は未確定。公開用設定を反映した候補は別のハッシュになるため、承認後に再検証する。
+旧スコープに対する照会結果は新しい候補の権限確認には使えない。名称の利用可否と商標、公開主体、スコープ所有者、公開権限、担当メンテナーと認証方式は未確定。公開用設定を反映した候補は別のハッシュになるため、承認後に再検証する。

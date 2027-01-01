@@ -16,4 +16,4 @@
 | IDE 機能 | #13 | [設定補完・検証、Java HTTP の候補検査、診断の閲覧](docs/intellij.md) を実装。新規・継続違反と未承認候補を確認 |
 | リリース | #12 | [リリース候補の記録](docs/research/release-candidate.md) と [チャネル別の公開手順](docs/development/release.md) を整備。実際の公開は別途判断 |
 
-MVP は #9 まで。#6 で実証できなかった経路を #9 で有効にしない。npm 公開と IDE プラグイン提供を目標とし、crates.io 公開は未定。
+MVP は #9 まで。#6 で実証できなかった経路を #9 で有効にしない。Rust コアの crates.io 初回公開（[#53](https://github.com/AkitoTsukahara/outbound-policy/issues/53)）と npm 公開（#29）を並行して準備する。IDE プラグインの実機検証（#48）は別に進める。各チャネルの公開には個別の承認を得る。

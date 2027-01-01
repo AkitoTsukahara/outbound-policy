@@ -1,9 +1,9 @@
-# @outbound-policy/core
+# @akito_tsukahara/outbound-policy
 
-Evaluate HTTP destinations locally from Node.js 22+ using the Rust policy core compiled to WebAssembly. Use ESM, CommonJS (`const { Policy } = require('@outbound-policy/core')`) or TypeScript with NodeNext resolution. The package reads its bundled Wasm file on import. It has no installation scripts or runtime npm dependencies.
+Evaluate HTTP destinations locally from Node.js 22+ using the Rust policy core compiled to WebAssembly. Use ESM, CommonJS (`const { Policy } = require('@akito_tsukahara/outbound-policy')`) or TypeScript with NodeNext resolution. The package reads its bundled Wasm file on import. It has no installation scripts or runtime npm dependencies.
 
 ```js
-import { Policy } from '@outbound-policy/core';
+import { Policy } from '@akito_tsukahara/outbound-policy';
 
 const policy = new Policy(JSON.stringify({
   schema_version: 1, policy_version: 'billing-01', mode: 'enforce',
@@ -26,7 +26,7 @@ This is an offline policy decision. The evaluator performs no DNS lookup, interc
 
 ## Optional fixed-destination webhook
 
-The optional `@outbound-policy/core/webhook` entry point exports `postJson({binary, profile, policy}, value)`. Calling it explicitly runs a separately installed Rust executable to send JSON to a fixed HTTPS destination. Use only administrator-controlled absolute paths. See the [adapter guide](https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/integrations.md) for limits and delivery semantics.
+The optional `@akito_tsukahara/outbound-policy/webhook` entry point exports `postJson({binary, profile, policy}, value)`. Calling it explicitly runs a separately installed Rust executable to send JSON to a fixed HTTPS destination. Use only administrator-controlled absolute paths. See the [adapter guide](https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/integrations.md) for limits and delivery semantics.
 
 Build `outbound-policy-webhook` from the same [repository revision](https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/integrations.md) as the package with `cargo build --locked --release -p outbound-policy-webhook`. Before sending, run `target/release/outbound-policy-webhook --version` and verify both `version` and `core` match the installed npm version, with `protocol_version` equal to 1. Only enforced policies are supported by this adapter. An HTTP response can indicate failure, so check both `error` and `status`. Never automatically retry an unknown delivery.
 

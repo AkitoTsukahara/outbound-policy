@@ -160,7 +160,7 @@ for (const input of inputs) {
 | ID | 手順 | 合格条件 |
 |---|---|---|
 | F01 | crates/cli/tests/cli.rs で設定、標準入力、診断、集約、比較、下書きを検査 | 全 6 操作と 0–4 の終了コードが一致。エラーに機密マーカーなし。候補は未承認 |
-| F02 | scripts/test-node.sh で npm pack 後に空のディレクトリへオフライン導入 | CommonJS と ESM から利用可能。URL、請求通知、IP 条件の 45 件で CLI と Wasm の判定・理由・ルール ID が一致 |
+| F02 | scripts/test-node.sh で npm pack 後に空のディレクトリへオフライン導入し、名称が `@akito_tsukahara/outbound-policy` であることを確認 | CommonJS と ESM から利用可能。URL、請求通知、IP 条件の 45 件で CLI と Wasm の判定・理由・ルール ID が一致 |
 | F03 | 同スクリプトから Node.js と PHP で固定ループバック宛てを指定 | enforce で address_forbidden と not_sent。本文マーカーなし。report_only の設定は初期化拒否。外部通信なし |
 
 F03 は送信前の検査。実際の TLS 接続と応答は Rust クライアントの隔離試験が対象。言語連携経由での送達成功や性能は未測定。
@@ -215,7 +215,7 @@ macOS x86_64 上の IDEA 2026.1（261.22158.277）を runIde でヘッドレス�
 | R13 | 通常判定に通信・記録・未知の理由を入力し、記録失敗も直列化 | 不正な判定は拒否。記録失敗は audit_failed を維持 |
 | R14 | 境界が接する期間、重複、逆順、同率の標本、異なる収集率を比較 | 時系列順で重複のない完全収集だけ違反を分類。探索用差分の可否を分け、CLI と IDE に理由を表示 |
 | R15 | マーカー付き Java ファイルで Map.get / put、List.get と未解決の SDK 呼び出しを混在 | コレクション操作は対象外。未解決の候補は弱い UNKNOWN。HTTP の許可・拒否候補は維持 |
-| R16 | 同じ npm 候補を Node.js 22・24 に新規導入。ESM・CommonJS と TypeScript の .mts・.cts を実行 | 配布物、Wasm・CLI・Webhook の版、共通判定が一致。JS と Wasm にローカルパスなし |
+| R16 | 本体と `/webhook` を含む同じ npm 候補を Node.js 22・24 に新規導入。ESM・CommonJS と TypeScript の .mts・.cts を実行 | 配布物、Wasm・CLI・Webhook の版、共通判定が一致。JS と Wasm にローカルパスなし |
 | R17 | Webhook で入力を読まない子と、応答後も終了しない子を Node.js・PHP から起動 | 期限で停止。送達不明として扱い、再送しない |
 | R18 | IDEA で同一版の CLI、版情報の欠落・不一致、応答不正、停止、キャンセルを試す | 固定例と両方の版が一致したときだけ MATCH。診断・検査・レポートの応答確認を共通化 |
 | R19 | CLI を一時鍵で署名したハッシュ一覧と照合して 2 箇所に配置し、絶対パスを切り替える | 実行権限と SHA-256 が一致。旧・新・旧の順で同じ版の IDE 問い合わせが成功 |

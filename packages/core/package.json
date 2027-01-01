@@ -1,5 +1,5 @@
 {
-  "name": "@outbound-policy/core",
+  "name": "@akito_tsukahara/outbound-policy",
   "version": "0.1.0",
   "private": true,
   "description": "Offline outbound HTTP policy evaluation with a shared Rust/Wasm core",

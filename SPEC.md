@@ -132,7 +132,7 @@ MVP はライブラリで導入から棚卸しまでを一巡できる範囲と�
 
 ## npm パッケージと Webhook の版照合
 
-`@outbound-policy/core` は Node.js 22 以降で利用する。オフライン判定用 Wasm を同梱し、Webhook の送信は別置きの同版バイナリに限定する。`outbound-policy-webhook --version` は設定・標準入力を読まずに version、core、protocol_version を JSON で返す。導入時に管理者が版を照合する。[確認手順](docs/development/npm.md)に従い、同じ tgz で ESM・CommonJS と TypeScript を検証する。
+`@akito_tsukahara/outbound-policy` は Node.js 22 以降で利用する。オフライン判定用 Wasm を同梱し、Webhook の送信は別置きの同版バイナリに限定する。`outbound-policy-webhook --version` は設定・標準入力を読まずに version、core、protocol_version を JSON で返す。導入時に管理者が版を照合する。[確認手順](docs/development/npm.md)に従い、同じ tgz で ESM・CommonJS と TypeScript を検証する。
 
 ## IntelliJ と CLI の互換性
 

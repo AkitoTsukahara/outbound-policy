@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { Policy } from '@outbound-policy/core';
+import { Policy } from '@akito_tsukahara/outbound-policy';
 
 const [, , cli, root] = process.argv;
-assert.equal(createRequire(import.meta.url)('@outbound-policy/core').Policy, Policy);
+assert.equal(createRequire(import.meta.url)('@akito_tsukahara/outbound-policy').Policy, Policy);
 const read = name => readFileSync(root + '/' + name, 'utf8');
 
 function compare(path, inputs) {
@@ -38,19 +38,20 @@ assert.throws(() => policy.evaluate({marker: 'secret'}), /^Error: invalid_observ
 policy.close();
 console.log('Installed package matches Rust for',cases.length+observations.length+ip.length,'observations');
 
-import { postJson } from '@outbound-policy/core/webhook';
+import { postJson } from '@akito_tsukahara/outbound-policy/webhook';
 const config = {
   binary: process.argv[4],
   profile: root + '/fixtures/webhook.json',
   policy: root + '/fixtures/webhook-policy.json'
 };
-const installed = JSON.parse(readFileSync('node_modules/@outbound-policy/core/package.json', 'utf8'));
+const installed = JSON.parse(readFileSync('node_modules/@akito_tsukahara/outbound-policy/package.json', 'utf8'));
+assert.equal(installed.name, '@akito_tsukahara/outbound-policy');
 const version = installed.version;
 assert.deepEqual(command(['--version'], '', 0), {version, core:version});
 const info = spawnSync(config.binary, ['--version'], {encoding:'utf8'});
 assert.equal(info.status, 0);
 assert.deepEqual(JSON.parse(info.stdout), {version, core:version, protocol_version:1});
-assert.equal(createRequire(import.meta.url)('@outbound-policy/core/webhook').postJson, postJson);
+assert.equal(createRequire(import.meta.url)('@akito_tsukahara/outbound-policy/webhook').postJson, postJson);
 const reply = await postJson(config, {marker:'secret'});
 assert.equal(reply.status, null);
 assert.equal(reply.error, 'address_forbidden');
