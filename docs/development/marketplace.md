@@ -4,7 +4,7 @@
 
 ## 掲載情報
 
-- ID は `dev.outboundpolicy.idea`、表示名は Outbound Policy。ベンダー表示は仮。ベンダー管理者が所有者、提出権限、商標と名称、有効な公開サイトと連絡先メールアドレスを確認してから [plugin.xml](../../integrations/intellij/src/main/resources/META-INF/plugin.xml) に確定した表示を反映する。
+- ID は `dev.outboundpolicy.idea`、表示名は Outbound Policy。[登録ベンダー](https://plugins.jetbrains.com/vendor/AkitoTsukahara) は AkitoTsukahara。ベンダーサイトは他製品と共有する [GitHub プロフィール](https://github.com/AkitoTsukahara)。プラグインのホームページは [outbound-policy](https://github.com/AkitoTsukahara/outbound-policy) を指定する。[plugin.xml](../../integrations/intellij/src/main/resources/META-INF/plugin.xml) と署名前後の ZIP で照合する。提出直前に権限、連絡先の受信可否と名称・商標を再確認する。
 - 説明・変更履歴は plugin.xml、アイコンは [pluginIcon.svg](../../integrations/intellij/src/main/resources/META-INF/pluginIcon.svg)。[英語版の導入・プライバシー](../intellij.en.md)、[日本語ガイド](../intellij.md)、[MIT](../../LICENSE)、[一般窓口](https://github.com/AkitoTsukahara/outbound-policy/issues)、[非公開報告](../../SECURITY.md) を照合する。
 - [入力欄](../images/idea-inputs.png)と[結果](../images/idea-comparison.png)は架空データで実際のパネルを描画した参考画像。既存ディレクトリの絶対パスを Gradle の test に `-PpreviewDir` で渡すと再生成できる。GUI での導入後、IDE の全体像も分かる画像を採取し、個人情報や実データがないことを[掲載ガイドライン](https://plugins.jetbrains.com/docs/marketplace/jetbrains-marketplace-approval-guidelines.html)に沿って確認する。
 
@@ -29,6 +29,19 @@ scripts/verify-idea.sh target/idea-test-signatures/outbound-policy-idea-0.1.0-te
 [CI スクリプト](../../scripts/check-marketplace-ci.sh) は Maven Central から JetBrains の [Marketplace ZIP Signer 0.1.45](https://github.com/JetBrains/marketplace-zip-signer) と [Plugin Verifier 1.411](https://github.com/JetBrains/intellij-plugin-verifier) を取得し、SHA-256 を照合する。ともに JetBrains、Apache-2.0、検証時のみ使用し再配布しない。版を変える際は取得先・ハッシュ・ライセンスを再確認する。
 
 CI は一時鍵を使用し、署名前後の ZIP に同じ JAR だけが入っていることを確認する。Gradle が展開した IU-263.9005.84 で署名後の ZIP をオフライン検査する。SDK 更新時は対象ビルドと検証記録を同時に更新する。手元では IDE ごとに上の verify-idea.sh を同じ ZIP に対して繰り返す。判定ファイルは指定した IDE のビルド、プラグイン ID、版が一致し、Compatible の場合だけ合格とする。
+
+## 手動検証用のプロジェクト
+
+リポジトリのルートで `scripts/prepare-idea-sample.sh` を実行する。表示された新しい一時ディレクトリには架空のデータだけを配置する。CLI は外部の管理された場所に置き、対象の ZIP と同じリビジョンでビルドする。IDE を開く前にファイルの内容を確認する。
+
+| 確認箇所 | 期待結果 |
+| --- | --- |
+| 新規プロファイルでプロジェクトを未信頼のまま開く | Java・設定の検査やレポート閲覧でプロジェクト入力を CLI に渡さない |
+| 信頼後に JDK 21 を設定し src を Sources Root に指定 | インデックス完了後、Billing.java で POST が ALLOW 候補、GET が DENY 候補、変数が UNKNOWN。Map.put、Map.get、List.get に HTTP の指摘がない |
+| src/outbound-policy.json | mode の値を補完できる。ルールを複製すると重複 ID が指摘される。確認後は変更を戻す |
+| reports の 6 ファイルを開き Tools から比較 | Current に末尾 2、Previous に末尾 1 の設定・範囲・イベントを選ぶ。notify.example の POST が新規違反。結果は読み取り専用 |
+
+CI は Java のコンパイル、設定の一致、CLI での比較を確認する。実機では [利用ガイド](../intellij.md) と照合し、OS・CPU・IDE ビルド・ZIP と CLI の SHA-256・項目別の結果を記録する。スクリーンショットにはユーザー名、ローカルパス、他のプロジェクトを含めない。
 
 ## 導入・切り戻し
 

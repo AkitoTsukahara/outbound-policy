@@ -1,7 +1,8 @@
 # JetBrains Marketplace 0.1.0 公開前の検証記録
+
 ## 2026.3 の提出候補（2027-01-01 UTC）
 
-**提出保留。** [Issue #30](https://github.com/AkitoTsukahara/outbound-policy/issues/30) の対象は IDEA 2026.3（263.*）、macOS と Linux の x86_64。CLI は同じリビジョンから利用者が別途ビルドする。GitHub Releases の検証キットとは別の ZIP。以下は 124e345 に今回の掲載文変更を加えたローカルビルドで、提出用の署名ではない。
+**提出保留。** [Issue #30](https://github.com/AkitoTsukahara/outbound-policy/issues/30) の対象は IDEA 2026.3（263.*）、macOS と Linux の x86_64。CLI は同じリビジョンから利用者が別途ビルドする。GitHub Releases の検証キットとは別の ZIP。今回の ZIP と CLI は[同じソース](https://github.com/AkitoTsukahara/outbound-policy/tree/0a84bb5a792c14b665841476e8f4f717771a5a09)から作成。署名には一時鍵のみを使用。
 
 | IDEA | ビルド | Plugin Verifier 1.411 |
 | --- | --- | --- |
@@ -13,17 +14,19 @@
 
 - macOS x86_64、JDK 21、Gradle 9.9.4、2026.3.2 で 14 件成功。CLI 設定、補完、Java のコレクション・未解決呼び出し、診断位置、比較、キャンセルと CLI 欠落を含む。Rust の fmt、Clippy、workspace テストと同一版 CLI の切り戻しも成功。
 - R20 で署名前後の JAR の一致を確認。余分なファイル、内容の異なる JAR、IU-261 の指定を個別に拒否した。
-- 公開一覧の表示名検索（Outbound Policy）で完全一致なし。IU-263.9005.84 指定の ID 照会は dev.outboundpolicy.idea が 404、対照の org.jetbrains.kotlin が 200。名称や ID の確保、商標、提出権限は確定していない。
+- 公開一覧の表示名検索（Outbound Policy）で完全一致なし。IU-263.9005.84 指定の ID 照会は dev.outboundpolicy.idea が 404、対照の org.jetbrains.kotlin が 200。公開照会だけで名称や ID の確保、商標の利用可否は判断できない。
+- [AkitoTsukahara](https://plugins.jetbrains.com/vendor/AkitoTsukahara) の管理者権限と新規プラグイン提出画面でのベンダー選択を確認。ベンダーサイトを [GitHub プロフィール](https://github.com/AkitoTsukahara) に変更し、再読み込み後の表示を確認した。アップロードや審査提出は行っていない。
+- R20 でベンダー名、ベンダーサイト、製品ページのいずれかを変更したテスト用 ZIP を個別に拒否した。手動検証用の Billing.java は JDK 21 でコンパイルでき、同梱する 2 期間のレポートを CLI で比較できた。
 
 | 対象 | SHA-256 |
 | --- | --- |
-| 署名前 ZIP | 8ec8c80c8d871455cff6700ee117b9766da5d0b8574e01f08d57ba17b4cd416d |
-| テスト署名 ZIP | a555e52b5173ebb2604eda1cf885e20dc339b7ae2a935f602591da0d5984031d |
+| 署名前 ZIP | c19d03e9a9fd0730eb84865d9dac01ea219aaa7d3c970928082d80d83531e067 |
+| テスト署名 ZIP | 7d3c99c12354db29b07623f66c0d1000d331c59b64890ce10229082a998131a8 |
 | macOS x86_64 CLI | 02a46cc980f07998d9d3628d02ace5672b8ad3de24309a8cff15e7bacb0effb3 |
 
 ### 提出前の残作業
 
-1. ベンダー名、権限、公開用サイト・連絡先、名称の利用可否を確定し、掲載情報に反映する。
+1. 登録済み連絡先の受信可否と名称・商標の利用可否を確認する。最終版の ZIP と CLI に対応するソースを確定する。
 2. 対象 OS のクリーンな IDE で手動導入、信頼切り替え、通常メニュー、補完・Java・比較の実操作を確認し、架空データで画面を収録する。外せない任意依存は未検証と記録する。
 3. 承認後、[署名・提出手順](../development/marketplace.md) に従い、最終 ZIP を提出用証明書で署名して再検証する。
 

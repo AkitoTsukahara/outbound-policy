@@ -135,6 +135,11 @@ def verify_ide(path):
         with zipfile.ZipFile(io.BytesIO(archive.read(jars[0]))) as plugin:
             require(len(set(plugin.namelist())) == len(plugin.namelist()), "Duplicate plugin entry")
             xml = ET.fromstring(plugin.read("META-INF/plugin.xml"))
+            profile = "https://github.com/AkitoTsukahara"
+            vendors = xml.findall("vendor")
+            require(len(vendors) == 1 and vendors[0].text == "AkitoTsukahara"
+                    and vendors[0].get("url") == profile, "Unexpected Marketplace vendor")
+            require(xml.get("url") == profile + "/outbound-policy", "Unexpected plugin homepage")
             description = xml.findtext("description") or ""
             require(all(text in description for text in ("Check CLI", "2026.3", "trusted project",
                     "docs/intellij.en.md", "/issues", "/LICENSE")), "Missing setup or support information")

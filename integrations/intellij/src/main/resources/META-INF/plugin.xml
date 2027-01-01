@@ -1,7 +1,7 @@
 <idea-plugin url="https://github.com/AkitoTsukahara/outbound-policy">
     <id>dev.outboundpolicy.idea</id>
     <name>Outbound Policy</name>
-    <vendor url="https://github.com/AkitoTsukahara/outbound-policy">Outbound Policy</vendor>
+    <vendor url="https://github.com/AkitoTsukahara">AkitoTsukahara</vendor>
     <description><![CDATA[
         <p>Review outgoing HTTP destinations in IntelliJ IDEA before changing an allowlist.</p>
         <ul>
