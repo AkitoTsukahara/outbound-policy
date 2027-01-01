@@ -36,3 +36,36 @@ scripts/verify-idea.sh target/idea-test-signatures/outbound-policy-idea-0.1.0-te
 - 署名環境で確定した ZIP に署名する。公開証明書を照合し、`java -jar "$SIGNER" verify -in "$SIGNED_ZIP" -cert "$CERTIFICATE"` で検証する。署名後の ZIP の SHA-256、コミット、CLI 版、Verifier の結果を記録し、この ZIP で導入試験を繰り返す。
 - 初回は権限のあるベンダーが [Marketplace の手順](https://plugins.jetbrains.com/docs/intellij/publishing-plugin.html)で審査に提出する。公開範囲を確認し、必要なら [Make Hidden](https://plugins.jetbrains.com/docs/marketplace/hidden-plugin.html) を指定する。非表示でも審査を伴うため事前承認が必要。
 - 承認後は配布ページの ID・ベンダー・対応ビルド・版を照合し、新規 IDE で Marketplace から再導入する。Marketplace の再署名を考慮し、提出物と配信物のハッシュを分けて記録する。障害時は追加提出を止め、[対象アップデートの管理](https://plugins.jetbrains.com/docs/marketplace/plugin-updates.html)から配布を停止し、必要に応じて Marketplace サポートに連絡する。影響版と回避策を案内し、新しい版で再検証する。
+
+## Apple Silicon での CLI 起動確認（#48）
+
+[実機の報告](https://github.com/AkitoTsukahara/outbound-policy/issues/48#issuecomment-8272389277)では CLI の静的署名検証後、起動時に終了値 137 となりファイルが消失した。原因は未確定。プラグインの証明書は macOS の CLI 署名には使えない。
+
+- [再現ジョブ](../../.github/workflows/rc-macos.yml) は rc.1 の ZIP と CLI の SHA-256、隔離属性の有無、静的署名、版と固定入力への IDE 応答を検査する。ブラウザ取得後の M4 の挙動や GUI は別途確認する。
+- 実機で削除や拒否が起きた場合は再試行せず、UTC 時刻と OS のセキュリティ通知、管理製品の判定を確認する。共有は判定の種類と OS 版等に限る。属性削除や保護機能の無効化は行わない。隔離属性の有無や終了値だけで原因を決めない。
+
+### 実機でソースから確認する場合
+
+ネットワークの使える開発端末で次を実行する。rc.1 と同一コミットのソースとロック済み依存を target/offline-cli にまとめる。社内検証用に限定し、公開物に含めない。
+
+```sh
+scripts/prepare-offline-cli.sh a4d3765a45b4ff24193c66627b6161ebf1cb41fb
+```
+
+Apple Silicon 用 Rust、Cargo と Xcode Command Line Tools は端末管理者が承認した方法で事前に用意する。転送したアーカイブを信頼できる経路で控えた SHA-256 と照合してから、新しい作業ディレクトリで実行する。
+
+```sh
+src=outbound-policy-src-a4d3765a45b4ff24193c66627b6161ebf1cb41fb
+tar -xzf "$src.tar.gz"
+cd "$src"
+CARGO_HOME=$(mktemp -d) cargo build --frozen --release -p outbound-policy-cli
+target/release/outbound-policy --json --version
+```
+
+CLI と core が共に 0.1.0 なら、その絶対パスで #48 の IDE 試験を進める。結果には「ソースビルド」と記録し、配布版の起動確認は未完のまま残す。
+
+### 次の事前ビルド版
+
+承認済みの署名環境で APPLE_CLI_IDENTITY（Developer ID Application）と APPLE_TEAM_ID を指定し、クリーンな対象コミットで scripts/sign-macos-cli.sh を実行する。署名先は別ディレクトリ。Hardened Runtime とタイムスタンプを付け、署名の種別とチームを照合する。スクリプトは公証用 ZIP の作成までを行う。
+
+[Apple の公証手順](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)に従う外部提出は承認後に行う。公証の成功、署名後のハッシュ一覧の再生成と署名、ブラウザから取得した最終キットの新規端末での起動、IDE 自己診断を確認するまで配布可とはしない。

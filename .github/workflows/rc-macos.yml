@@ -2,7 +2,7 @@ name: Apple Silicon rc.1 reproduction
 on:
   workflow_dispatch:
   pull_request:
-    paths: ['scripts/check-macos-cli.py', '.github/workflows/rc-macos.yml']
+    paths: ['scripts/check-macos-cli.py', 'scripts/prepare-offline-cli.sh', 'scripts/sign-macos-cli.sh', '.github/workflows/rc-macos.yml']
 permissions:
   contents: read
 jobs:
@@ -11,6 +11,9 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - name: Exercise the original Apple Silicon kit
         run: |
           kit=outbound-policy-0.1.0-mac-arm64-a4d3765
@@ -19,3 +22,11 @@ jobs:
           echo "4b797ec140b22989a6040052fbe357932b5bdacec657b8a4ad90e63c93a1fb8c  kit.zip" | shasum -a 256 -c -
           ditto -x -k kit.zip .
           python3 "$GITHUB_WORKSPACE/scripts/check-macos-cli.py" "$kit/bin/outbound-policy"
+      - name: Verify offline source build on Apple Silicon with an empty Cargo home
+        run: |
+          commit=a4d3765a45b4ff24193c66627b6161ebf1cb41fb
+          scripts/prepare-offline-cli.sh "$commit"
+          tar -xzf "target/offline-cli/outbound-policy-src-$commit.tar.gz" -C "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP/outbound-policy-src-$commit"
+          CARGO_HOME=$(mktemp -d) cargo build --frozen --release -p outbound-policy-cli
+          target/release/outbound-policy --json --version | python3 -c 'import json, sys; assert json.load(sys.stdin) == {"version":"0.1.0","core":"0.1.0"}'

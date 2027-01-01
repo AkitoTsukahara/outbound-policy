@@ -2,11 +2,11 @@
 
 ## Node.js 22 以降でオフライン判定する
 
-現在はソースからインストールできます。Rust stable、Python 3.9 以降、Node.js と npm を用意し、リポジトリのルートで実行します。初回のツール・依存関係取得にはネットワークを使います。
+現在はソースからインストールできます。指定版の Rust、Python 3.9 以降、Node.js と npm を用意し、リポジトリのルートで実行します。初回のツール・依存関係取得にはネットワークを使います。
 
 ```sh
-rustup target add wasm32-unknown-unknown
-rustup component add rust-docs
+export RUSTUP_TOOLCHAIN=$(cat scripts/npm-rust-version)
+rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown --component rust-docs
 cargo install wasm-bindgen-cli --version 0.2.131 --locked
 scripts/build-node.sh
 mkdir -p target/npm
