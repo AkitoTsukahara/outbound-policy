@@ -136,7 +136,7 @@ def verify_ide(path):
                     "Incorrect CLI version in plugin")
             require(xml.findtext("name") == "Outbound Policy" and xml.findtext("change-notes")
                     and plugin.read("META-INF/pluginIcon.svg"), "Incomplete Marketplace listing")
-            require(xml.find("idea-version").attrib == {"since-build": "261", "until-build": "261.*"},
+            require(xml.find("idea-version").attrib == {"since-build": "263", "until-build": "263.*"},
                     "Unexpected IDE range")
             optional = {dep.text: dep.get("config-file") for dep in xml.findall("depends")
                         if dep.get("optional") == "true"}

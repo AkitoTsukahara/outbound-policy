@@ -113,7 +113,7 @@
 | MVP 実行時 [#6](https://github.com/AkitoTsukahara/outbound-policy/issues/6)・[#9](https://github.com/AkitoTsukahara/outbound-policy/issues/9) | 1 種の検証済みアダプター、HTTPS 直結、接続ごとの IP 固定、リダイレクト自動追従なし、限定的な内部例外 | 隔離環境で拒否先への接続ゼロ、許可先・TLS 名・送信内容の一致を記録。制御できない経路は非対応 |
 | MVP 運用 [#7](https://github.com/AkitoTsukahara/outbound-policy/issues/7)・[#8](https://github.com/AkitoTsukahara/outbound-policy/issues/8) | 3 モード、機密除去、ローカル集計、レビュー用候補、2 期間の差分 | 同一 fixture でモード別の送信数・通知数・出力を照合。候補の自動反映ゼロ |
 | [#10](https://github.com/AkitoTsukahara/outbound-policy/issues/10) | CLI、Wasm/JS、Node.js・PHP Webhook | 同じ入力での判定一致、配布物の導入、送信前の遮断 |
-| [#11](https://github.com/AkitoTsukahara/outbound-policy/issues/11) | [IntelliJ IDEA 2026.1 の手動診断](docs/intellij.md) | 指定済みのローカル CLI で固定例の判定、理由、ルール ID を照合。実行不能、差異、キャンセル時は UNKNOWN。本番通信の制御対象外 |
+| [#11](https://github.com/AkitoTsukahara/outbound-policy/issues/11) | [IntelliJ IDEA 2026.3（263.*）の手動診断 I01](docs/intellij.md) | 指定済みのローカル CLI で固定例の判定、理由、ルール ID を照合。実行不能、差異、キャンセル時は UNKNOWN。本番通信の制御対象外 |
 | [#13](https://github.com/AkitoTsukahara/outbound-policy/issues/13) | [設定補完・検証、Java の HTTP 候補、ローカル診断の閲覧](docs/intellij.md) | 信頼済みプロジェクトで実行。理由・ルール ID と位置を表示。動的・未対応は UNKNOWN。比較可能な 2 期間だけ違反を分類し、下書きは未承認のまま表示 |
 | [#12](https://github.com/AkitoTsukahara/outbound-policy/issues/12) | [共通回帰試験と性能測定](docs/research/release-candidate.md)、[配布手順](docs/development/release.md) | 同一版の判定・理由・ルール ID、機密除去、接続試験、同梱物を検査。候補作成と外部公開は別の判断とする |
 

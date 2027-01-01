@@ -10,7 +10,7 @@
 | JVM 上の Wasm | 純 JVM 実装なら共通 Wasm を同梱できる。ネイティブランタイムなら機種別配布が必要。既存の Node 向け JS バインディングを置き換える ABI とランタイムの選定が必要 | 初期化と境界コピーが発生。時間・メモリ制限と trap の扱いを要検証。ホストの通信機能は与えない |
 | CLI 子プロセス（採用） | 既存の Rust CLI を同一リビジョンで別ビルド。ZIP に JVM クラスと固定サンプルを収録。実行環境に合う CLI は利用者が指定 | 起動とファイル入出力が毎回発生。2 件を一括処理し、IDE のバックグラウンドタスクから中断可能。CLI の異常終了を隔離できる |
 
-初期対象は IntelliJ IDEA 2026.1（261.*）、macOS と Linux の x86_64。Windows、arm64、他の IDE は未検証。[配布と署名の手順](marketplace.md)に従う。CLI の自動更新と同梱は行わない。個別インストールでは版の不一致が起こり得る。固定例の一致だけでは全 API の互換性やバイナリの真正性は証明できない。
+対象は IntelliJ IDEA 2026.3（263.*）、macOS と Linux の x86_64。Windows、arm64、他の IDE は未検証。[配布と署名の手順](marketplace.md)に従う。CLI の自動更新と同梱は行わない。個別インストールでは版の不一致が起こり得る。固定例の一致だけでは全 API の互換性やバイナリの真正性は証明できない。
 
 ## 登録と境界
 
@@ -34,7 +34,7 @@ cd integrations/intellij
 
 ## ビルド依存と帰属
 
-Gradle 9.9.4 Wrapper は Gradle, Inc. の生成物を [Apache-2.0](../../integrations/intellij/gradle/wrapper/LICENSE) と [NOTICE](../../integrations/intellij/gradle/wrapper/NOTICE) 付きで管理する。JetBrains の Kotlin JVM 2.5.0 と IntelliJ Platform Gradle Plugin 2.20.1 は Apache-2.0、JUnit 4.13.2 は JUnit Team の EPL-1.0。IDEA 2026.1 とテスト基盤は JetBrains 提供の開発環境として使用する。これらのツールや IDE、Kotlin 標準ライブラリは配布 ZIP に同梱しない。
+Gradle 9.9.4 Wrapper は Gradle, Inc. の生成物を [Apache-2.0](../../integrations/intellij/gradle/wrapper/LICENSE) と [NOTICE](../../integrations/intellij/gradle/wrapper/NOTICE) 付きで管理する。JetBrains の Kotlin JVM 2.5.0 と IntelliJ Platform Gradle Plugin 2.20.1 は Apache-2.0、JUnit 4.13.2 は JUnit Team の EPL-1.0。IDEA 2026.3.2 とテスト基盤は JetBrains 提供の開発環境として使用する。これらのツールや IDE、Kotlin 標準ライブラリは配布 ZIP に同梱しない。
 
 ## 設定・Java・診断の境界
 
