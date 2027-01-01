@@ -2,6 +2,7 @@ name: Documentation
 on:
   push:
     branches: [main]
+    paths: ['site/**', 'scripts/build-pages.py', '.github/workflows/pages.yml', 'crates/**', 'examples/**', 'fixtures/**', 'Cargo.lock']
   pull_request:
     paths: ['site/**', 'scripts/build-pages.py', '.github/workflows/pages.yml', 'crates/**', 'examples/**', 'fixtures/**', 'Cargo.lock']
   workflow_dispatch:

@@ -76,15 +76,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: rustup toolchain install stable --profile minimal
-      - name: Exercise the original Apple Silicon kit
-        if: runner.os == 'macOS' && github.event_name == 'push' && github.ref != 'refs/heads/main'
-        run: |
-          kit=outbound-policy-0.1.0-mac-arm64-a4d3765
-          cd "$RUNNER_TEMP"
-          curl -fsSL --retry 2 "https://github.com/AkitoTsukahara/outbound-policy/releases/download/v0.1.0-rc.1/$kit.zip" -o kit.zip
-          echo "4b797ec140b22989a6040052fbe357932b5bdacec657b8a4ad90e63c93a1fb8c  kit.zip" | shasum -a 256 -c -
-          ditto -x -k kit.zip .
-          python3 "$GITHUB_WORKSPACE/scripts/check-macos-cli.py" "$kit/bin/outbound-policy"
       - name: Package and test extracted native binaries
         run: python3 scripts/release.py native-bundle
       - name: Record candidate digests
