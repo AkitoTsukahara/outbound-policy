@@ -70,7 +70,8 @@ jobs:
       - run: scripts/check-idea-cli.sh
       - working-directory: integrations/intellij
         run: ./gradlew --no-daemon -PpolicyCli="$GITHUB_WORKSPACE/target/release/outbound-policy" test buildPlugin
-      - run: python3 scripts/release.py ide
+      - name: Check plugin archive, test signature and IDEA compatibility
+        run: scripts/check-marketplace-ci.sh
   native-candidate:
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     strategy:
