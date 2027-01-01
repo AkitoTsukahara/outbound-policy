@@ -2,7 +2,12 @@
 
 ## Node.js 22 以降でオフライン判定する
 
-現在はソースからインストールできます。指定版の Rust、Python 3.9 以降、Node.js と npm を用意し、リポジトリのルートで実行します。初回のツール・依存関係取得にはネットワークを使います。
+アプリで `npm install @akito_tsukahara/outbound-policy@0.1.0` を実行します。Rust のインストールは不要です。
+
+<details>
+<summary>ソースからビルドして導入する場合</summary>
+
+指定版の Rust、Python 3.9 以降、Node.js と npm を用意し、リポジトリのルートで実行します。初回のツール・依存関係取得にはネットワークを使います。
 
 ```sh
 export RUSTUP_TOOLCHAIN=$(cat scripts/npm-rust-version)
@@ -13,7 +18,11 @@ mkdir -p target/npm
 (cd packages/core && npm pack --offline --ignore-scripts --pack-destination ../../target/npm)
 ```
 
-利用するアプリで `npm install --offline --ignore-scripts --no-audit /path/to/outbound-policy/target/npm/akito_tsukahara-outbound-policy-0.1.0.tgz` を実行します。[請求通知の設定](../examples/billing.json) をアプリに置き、次のコードを .mjs で実行します。
+利用するアプリで `npm install --offline --ignore-scripts --no-audit /path/to/outbound-policy/target/npm/akito_tsukahara-outbound-policy-0.1.0.tgz` を実行します。
+
+</details>
+
+[請求通知の設定](../examples/billing.json) をアプリに置き、次のコードを .mjs で実行します。
 
 ```js
 import { readFileSync } from 'node:fs';

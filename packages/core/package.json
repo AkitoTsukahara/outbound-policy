@@ -1,7 +1,10 @@
 {
   "name": "@akito_tsukahara/outbound-policy",
   "version": "0.1.0",
-  "private": true,
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
   "description": "Offline outbound HTTP policy evaluation with a shared Rust/Wasm core",
   "license": "MIT",
   "type": "commonjs",

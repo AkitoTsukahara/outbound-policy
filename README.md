@@ -45,7 +45,7 @@ GET  Deny  NoMatch
 
 ## アプリに組み込む
 
-[0.1.0 のソースと Apple Silicon 向け検証キット](https://github.com/AkitoTsukahara/outbound-policy/releases/tag/v0.1.0) は GitHub Releases から取得できます。npm、crates.io、JetBrains Marketplace では未公開です。
+[0.1.0 のソースと Apple Silicon 向け検証キット](https://github.com/AkitoTsukahara/outbound-policy/releases/tag/v0.1.0) は GitHub Releases から取得できます。JetBrains Marketplace では未公開です。
 
 | やりたいこと | 使うもの |
 | --- | --- |
@@ -55,11 +55,17 @@ GET  Deny  NoMatch
 | 設定の検証や送信先の棚卸しをする | [CLI](docs/cli.md) · [期間比較](docs/inventory.md) |
 | Java の送信候補をエディターで調べる | [IntelliJ IDEA 2026.3 プラグイン](docs/intellij.md) |
 
-Rust アプリからは、クローンしたリポジトリをパス依存に指定します。次の例はアプリと `outbound-policy` が同じ親ディレクトリにある場合です。
+Node.js 22 以降では [npm パッケージ](https://www.npmjs.com/package/@akito_tsukahara/outbound-policy) をインストールします。Wasm を同梱しているため Rust は不要です。
+
+```sh
+npm install @akito_tsukahara/outbound-policy@0.1.0
+```
+
+Rust では [crates.io のコア](https://crates.io/crates/outbound-policy-core) をアプリの `Cargo.toml` に追加します。
 
 ```toml
 [dependencies]
-outbound-policy-core = { path = "../outbound-policy/crates/core" }
+outbound-policy-core = "0.1.0"
 ```
 
 ```rust

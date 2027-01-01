@@ -35,11 +35,15 @@ def require(condition, message):
 def versions():
     workspace = json.loads(output("cargo", "metadata", "--locked", "--no-deps", "--format-version", "1"))
     for crate in workspace["packages"]:
-        require(crate["version"] == VERSION and crate["publish"] == [] and crate["license"] == "MIT",
+        allowed = ["crates-io"] if crate["name"] == "outbound-policy-core" else []
+        require(crate["version"] == VERSION and crate["publish"] == allowed and crate["license"] == "MIT",
                 f"Check version, license or publish flag for {crate['name']}")
     gradle = (IDE / "build.gradle.kts").read_text()
     require(re.findall(r'^version = "([^"]+)"', gradle, re.M) == [VERSION], "Gradle version mismatch")
-    require(PACKAGE["private"] is True and PACKAGE["license"] == "MIT", "Check npm publish flags")
+    require(VERSION == "0.1.0" and PACKAGE["name"] == "@akito_tsukahara/outbound-policy"
+            and "private" not in PACKAGE and PACKAGE["license"] == "MIT"
+            and PACKAGE["publishConfig"] == {"access": "public", "registry": "https://registry.npmjs.org/"},
+            "Check approved package, version and registry")
     print(f"Candidate {VERSION} · {len(workspace['packages'])} crates · npm · IntelliJ")
 
 
