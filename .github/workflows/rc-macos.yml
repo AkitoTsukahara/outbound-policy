@@ -2,7 +2,7 @@ name: Apple Silicon release kits
 on:
   workflow_dispatch:
   pull_request:
-    paths: ['scripts/check-macos-cli.py', 'scripts/prepare-offline-cli.sh', 'scripts/sign-macos-cli.sh', '.github/workflows/rc-macos.yml']
+    paths: ['scripts/build-offline.sh', 'scripts/test-offline-rustc.sh', 'scripts/check-macos-cli.py', 'scripts/prepare-offline-cli.sh', 'scripts/sign-macos-cli.sh', '.github/workflows/rc-macos.yml']
 permissions:
   contents: read
 jobs:
@@ -34,6 +34,11 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 15
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Distinguish compiler exit, disappearance and host mismatch
+        run: /bin/bash scripts/test-offline-rustc.sh
       - name: Verify the published rc.2 archive and plugin build range
         working-directory: ${{ runner.temp }}
         run: |
@@ -58,4 +63,9 @@ jobs:
         working-directory: ${{ runner.temp }}/outbound-policy-0.1.0-idea263-mac-arm64-offline
         run: |
           test "$(uname -m)" = arm64
-          env -i HOME="$(mktemp -d)" PATH=/usr/bin:/bin:/usr/sbin:/sbin /bin/bash build-offline.sh
+          env -i HOME="$(mktemp -d)" PATH=/usr/bin:/bin:/usr/sbin:/sbin /bin/bash "$GITHUB_WORKSPACE/scripts/build-offline.sh" --bundled
+      - name: Check an independently installed toolchain without launching the bundled compiler
+        working-directory: ${{ runner.temp }}/outbound-policy-0.1.0-idea263-mac-arm64-offline
+        run: |
+          tools=$(dirname "$(rustup which rustc)")
+          env -i HOME="$(mktemp -d)" PATH=/usr/bin:/bin:/usr/sbin:/sbin /bin/bash "$GITHUB_WORKSPACE/scripts/build-offline.sh" --toolchain "$tools"

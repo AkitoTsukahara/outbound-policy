@@ -6,7 +6,7 @@ Define which HTTP destinations each server-side client can use. Rules match a cl
 
 [Interactive demo](https://akitotsukahara.github.io/outbound-policy/?lang=en#playground) · [Rust](docs/rust.md) · [CLI](docs/cli.md) · [日本語](README.md)
 
-**0.1.0 is a source preview.** The npm package, Rust crates and IntelliJ plugin have not been published. The examples below use reserved hostnames and run without sending HTTP requests.
+Download the [0.1.0 source and Apple Silicon test kit](https://github.com/AkitoTsukahara/outbound-policy/releases/tag/v0.1.0) from GitHub Releases. Packages on npm, crates.io and JetBrains Marketplace are pending. The examples below use reserved hostnames and run without sending HTTP requests.
 
 ## Try a billing notification
 

@@ -45,7 +45,7 @@ GET  Deny  NoMatch
 
 ## アプリに組み込む
 
-0.1.0 はソースから利用できるプレビュー版です。npm、crates.io、JetBrains Marketplace では未公開です。
+[0.1.0 のソースと Apple Silicon 向け検証キット](https://github.com/AkitoTsukahara/outbound-policy/releases/tag/v0.1.0) は GitHub Releases から取得できます。npm、crates.io、JetBrains Marketplace では未公開です。
 
 | やりたいこと | 使うもの |
 | --- | --- |
