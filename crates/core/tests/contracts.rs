@@ -1,7 +1,7 @@
 use outbound_policy_core::{report::*, *};
 use serde_json::{Value, json};
 
-const BILLING: &str = include_str!("../../../examples/billing.json");
+const BILLING: &str = include_str!("../fixtures/billing.json");
 
 fn config() -> Value {
     serde_json::from_str(BILLING).unwrap()

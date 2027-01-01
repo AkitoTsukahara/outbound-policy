@@ -22,7 +22,7 @@ fn measure<T>(label: &str, n: u32, mut run: impl FnMut() -> T) {
 }
 
 fn main() {
-    let source = include_str!("../../../examples/billing.json");
+    let source = include_str!("../fixtures/billing.json");
     let compile = || {
         Policy::parse_schema(black_box(source))
             .unwrap()
@@ -31,7 +31,7 @@ fn main() {
     };
     let policy = compile();
     let input: Observation = serde_json::from_str(
-        include_str!("../../../fixtures/observations.jsonl")
+        include_str!("../fixtures/observations.jsonl")
             .lines()
             .next()
             .unwrap(),

@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "policy_version": "billing-08",
+  "mode": "enforce",
+  "rules": [
+    {
+      "id": "invoice-notification",
+      "effect": "allow",
+      "client": "billing",
+      "origin": "https://notify.example",
+      "methods": ["POST"],
+      "path": "/v1/invoices"
+    }
+  ]
+}

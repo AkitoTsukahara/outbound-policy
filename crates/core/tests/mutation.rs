@@ -31,9 +31,9 @@ impl Stream {
 
 #[test]
 fn seeded_policy_and_target_mutations() {
-    const CONFIG: &str = include_str!("../../../fixtures/url-policy.json");
+    const CONFIG: &str = include_str!("../fixtures/url-policy.json");
     let seeds: Vec<(String, String)> =
-        serde_json::from_str(include_str!("../../../fixtures/urls.json")).unwrap();
+        serde_json::from_str(include_str!("../fixtures/urls.json")).unwrap();
     let base = Policy::parse_schema(CONFIG).unwrap().compile().unwrap();
     let mut rng = Stream(0x51ab_7239_a02c_1d85);
     let rounds = std::env::var("MUTATION_ROUNDS").map_or(4096, |s| s.parse::<usize>().unwrap());

@@ -1,4 +1,4 @@
-//! Offline policy data contracts. Schema validation alone cannot authorize a request.
+#![doc = include_str!("../README.md")]
 #![forbid(unsafe_code)]
 
 use serde::{Deserialize, Deserializer, Serialize};
