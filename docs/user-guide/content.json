@@ -1,0 +1,1188 @@
+{
+  "name": "Outbound Policy",
+  "version": "0.1.0",
+  "repo": "https://github.com/AkitoTsukahara/outbound-policy",
+  "release": "https://github.com/AkitoTsukahara/outbound-policy/releases/tag/v0.1.0",
+  "langs": {
+    "en": [
+      {
+        "id": "",
+        "title": "Installation",
+        "lead": "Define HTTP destinations for each server-side client. Start with offline evaluation. Only the dedicated runtime client can stop supported requests.",
+        "sections": [
+          {
+            "title": "Choose your interface",
+            "blocks": [
+              {
+                "type": "table",
+                "head": [
+                  "Interface",
+                  "Use",
+                  "Availability"
+                ],
+                "rows": [
+                  [
+                    "Rust",
+                    "Offline policy evaluation",
+                    "crates.io core 0.1.0; stable Rust"
+                  ],
+                  [
+                    "Node.js / TypeScript",
+                    "Offline Wasm evaluation",
+                    "npm; Node.js 22+, no Rust required"
+                  ],
+                  [
+                    "CLI",
+                    "Check policy, JSONL and saved events",
+                    "Build matching source; not the core"
+                  ],
+                  [
+                    "Rust HTTPS client",
+                    "Guard and send supported requests",
+                    "Source build; approved direct connection and trusted DNS"
+                  ],
+                  [
+                    "Node.js / PHP webhook",
+                    "Fixed-destination JSON",
+                    "Separate matching sender; PHP 8+ Unix, Node.js 22+"
+                  ],
+                  [
+                    "IntelliJ IDEA",
+                    "Review Java and local reports",
+                    "Verification kits/source; separate matching CLI; Marketplace pending"
+                  ]
+                ]
+              },
+              {
+                "type": "p",
+                "text": "An offline Allow does not verify DNS, peer, TLS or delivery. Existing fetch, reqwest, Guzzle, sockets and other processes are unaffected. The dedicated client supports direct HTTPS/HTTP 1.1."
+              }
+            ]
+          },
+          {
+            "title": "Install the published libraries",
+            "blocks": [
+              {
+                "type": "code",
+                "label": "Rust",
+                "lang": "sh",
+                "code": "cargo add outbound-policy-core@0.1.0"
+              },
+              {
+                "type": "code",
+                "label": "Node.js",
+                "lang": "sh",
+                "code": "npm install @akito_tsukahara/outbound-policy@0.1.0"
+              },
+              {
+                "type": "p",
+                "text": "Run in your own project. npm contains the offline Wasm and types but not the native sender."
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://crates.io/crates/outbound-policy-core/0.1.0",
+                    "crates.io"
+                  ],
+                  [
+                    "https://www.npmjs.com/package/@akito_tsukahara/outbound-policy",
+                    "npm"
+                  ],
+                  [
+                    "https://docs.rs/outbound-policy-core/0.1.0/outbound_policy_core/",
+                    "Rust API"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Source and preview routes",
+            "blocks": [
+              {
+                "type": "p",
+                "text": "Other components and verification kits are obtained from the matching source/release. Older release notes and tags may describe pre-registry distribution; use the published-package instructions above. Original assets remain unchanged."
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/releases/tag/v0.1.0",
+                    "Release files"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/cli.md",
+                    "CLI"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/rust.md",
+                    "Guarded HTTPS"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/integrations.md",
+                    "Node/PHP adapters"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/intellij.en.md",
+                    "IDE compatibility"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Update safely",
+            "blocks": [
+              {
+                "type": "p",
+                "text": "Keep the native sender and Node/PHP adapter versions aligned, verify version and protocol before sending, and keep the old trusted IDE/CLI pair. Version match alone does not authenticate a binary."
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/integrations.md",
+                    "Version and delivery checks"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/SUPPORT.md",
+                    "Support"
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "quickstart",
+        "title": "Quickstart",
+        "lead": "Allow only POST from billing to a synthetic endpoint. No DNS or HTTP requests are made.",
+        "sections": [
+          {
+            "title": "Create a policy",
+            "blocks": [
+              {
+                "type": "p",
+                "text": "Save billing.json next to Cargo.toml or package.json when running the following examples."
+              },
+              {
+                "type": "code",
+                "label": "billing.json",
+                "lang": "json",
+                "code": "{\n  \"schema_version\": 1,\n  \"policy_version\": \"billing-08\",\n  \"mode\": \"enforce\",\n  \"rules\": [\n    {\n      \"id\": \"invoice-notification\",\n      \"effect\": \"allow\",\n      \"client\": \"billing\",\n      \"origin\": \"https://notify.example\",\n      \"methods\": [\n        \"POST\"\n      ],\n      \"path\": \"/v1/invoices\"\n    }\n  ]\n}"
+              }
+            ]
+          },
+          {
+            "title": "Rust in a new project",
+            "blocks": [
+              {
+                "type": "code",
+                "label": "Terminal",
+                "lang": "sh",
+                "code": "cargo new --bin outbound-rust-demo\ncd outbound-rust-demo\ncargo add outbound-policy-core@0.1.0"
+              },
+              {
+                "type": "p",
+                "text": "Save billing.json and replace src/main.rs."
+              },
+              {
+                "type": "code",
+                "label": "src/main.rs",
+                "lang": "rust",
+                "code": "use outbound_policy_core::{ConfigError, Policy, RequestObservation, Resolution};\n\nfn main() -> Result<(), ConfigError> {\n    let policy = Policy::parse_schema(include_str!(\"../billing.json\"))?.compile()?;\n    for method in [\"POST\", \"GET\"] {\n        let result = policy.evaluate(&RequestObservation {\n            client: \"billing\",\n            method,\n            raw_url: \"https://notify.example/v1/invoices\",\n            resolution: Resolution::NotRun,\n        });\n        println!(\"{method}  {:?}  {:?}\", result.verdict, result.reason);\n    }\n    Ok(())\n}"
+              },
+              {
+                "type": "code",
+                "label": "Run",
+                "lang": "sh",
+                "code": "cargo run"
+              },
+              {
+                "type": "code",
+                "label": "Expected output",
+                "lang": "text",
+                "code": "POST  Allow  ExplicitAllow\nGET  Deny  NoMatch"
+              },
+              {
+                "type": "p",
+                "text": "Change methods to [\"GET\"] and repeat to see the decision reverse. This is still only a local decision."
+              }
+            ]
+          },
+          {
+            "title": "Node.js in a new project",
+            "blocks": [
+              {
+                "type": "code",
+                "label": "Terminal",
+                "lang": "sh",
+                "code": "mkdir outbound-node-demo\ncd outbound-node-demo\nnpm init -y\nnpm install @akito_tsukahara/outbound-policy@0.1.0"
+              },
+              {
+                "type": "p",
+                "text": "Save the same billing.json and create check.mjs."
+              },
+              {
+                "type": "code",
+                "label": "check.mjs",
+                "lang": "js",
+                "code": "import { readFileSync } from 'node:fs';\nimport { Policy } from '@akito_tsukahara/outbound-policy';\n\nconst policy = new Policy(readFileSync('billing.json', 'utf8'));\ntry {\n  for (const method of ['POST', 'GET']) {\n    const result = policy.evaluate({\n      client: 'billing', method, raw_url: 'https://notify.example/v1/invoices'\n    });\n    console.log(method, result.verdict, result.reason);\n  }\n} finally {\n  policy.close();\n}"
+              },
+              {
+                "type": "code",
+                "label": "Run",
+                "lang": "sh",
+                "code": "node check.mjs"
+              },
+              {
+                "type": "code",
+                "label": "Expected output",
+                "lang": "text",
+                "code": "POST allow explicit_allow\nGET deny no_match"
+              }
+            ]
+          },
+          {
+            "title": "Evaluate saved requests in CLI",
+            "blocks": [
+              {
+                "type": "p",
+                "text": "Use a fresh checkout with stable Rust and Git. Dependency retrieval may require network access; evaluation is offline."
+              },
+              {
+                "type": "code",
+                "label": "Terminal",
+                "lang": "sh",
+                "code": "git clone --branch v0.1.0 https://github.com/AkitoTsukahara/outbound-policy.git outbound-cli-demo\ncd outbound-cli-demo\ncargo run --locked -p outbound-policy-cli -- validate examples/billing-enforce.json\ncargo run --locked -p outbound-policy-cli -- --json evaluate examples/billing-enforce.json fixtures/observations.jsonl"
+              },
+              {
+                "type": "p",
+                "text": "Validate succeeds. Evaluate outputs both decisions and exits 1 for the denied GET. Exit 4 is not approval."
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/cli.md",
+                    "CLI status codes"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/rust.md",
+                    "Dedicated client and no-send preflight"
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "configuration",
+        "title": "Configuration",
+        "lead": "Ordinary rules and the connection guard have separate responsibilities.",
+        "sections": [
+          {
+            "title": "Policy file",
+            "blocks": [
+              {
+                "type": "code",
+                "label": "billing.json",
+                "lang": "json",
+                "code": "{\n  \"schema_version\": 1,\n  \"policy_version\": \"billing-08\",\n  \"mode\": \"enforce\",\n  \"rules\": [\n    {\n      \"id\": \"invoice-notification\",\n      \"effect\": \"allow\",\n      \"client\": \"billing\",\n      \"origin\": \"https://notify.example\",\n      \"methods\": [\n        \"POST\"\n      ],\n      \"path\": \"/v1/invoices\"\n    }\n  ]\n}"
+              },
+              {
+                "type": "table",
+                "head": [
+                  "Key",
+                  "Meaning"
+                ],
+                "rows": [
+                  [
+                    "schema_version",
+                    "Input schema (1)."
+                  ],
+                  [
+                    "policy_version",
+                    "Revision identifier."
+                  ],
+                  [
+                    "mode",
+                    "discovery / report_only / enforce"
+                  ],
+                  [
+                    "rules.id / effect",
+                    "Unique ID and allow or deny."
+                  ],
+                  [
+                    "client",
+                    "Application client ID."
+                  ],
+                  [
+                    "origin",
+                    "Scheme, host and port."
+                  ],
+                  [
+                    "methods",
+                    "Explicit methods."
+                  ],
+                  [
+                    "path",
+                    "Exact path; trailing slash differs. Omission covers all paths on the origin."
+                  ]
+                ]
+              },
+              {
+                "type": "p",
+                "text": "Explicit denies win; missing matches deny. IP rules require complete resolution. Pending and invalid are not permission. Give original JSON text to detect duplicate keys."
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/SPEC.md",
+                    "Full schema and rule contract"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Runtime modes",
+            "blocks": [
+              {
+                "type": "table",
+                "head": [
+                  "Mode",
+                  "Ordinary deny, guard accepts"
+                ],
+                "rows": [
+                  [
+                    "discovery",
+                    "May send; record observations."
+                  ],
+                  [
+                    "report_only",
+                    "May send; report violation."
+                  ],
+                  [
+                    "enforce",
+                    "Stop before sending."
+                  ]
+                ]
+              },
+              {
+                "type": "p",
+                "text": "Forbidden internal addresses and incomplete resolution are blocked in every mode. Offline evaluation never sends; discovery drafts are not approved rules."
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/THREAT_MODEL.md",
+                    "Threat model"
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "usage",
+        "title": "Feature guides",
+        "lead": "Choose an integration and check its security boundary before enabling real sending.",
+        "sections": [
+          {
+            "title": "Stage a rollout",
+            "blocks": [
+              {
+                "type": "list",
+                "items": [
+                  "Review narrow rules and evaluate synthetic inputs offline.",
+                  "In an authorized direct-HTTPS environment, record observations in discovery. Review coverage and drafts.",
+                  "Use report_only to understand violations; guard failures still block.",
+                  "Compare complete periods, review rules, enforce and verify application behavior with a rollback plan."
+                ]
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/inventory.md",
+                    "Inventory and period comparison"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Rust guarded HTTPS",
+            "blocks": [
+              {
+                "type": "p",
+                "text": "The source preflight example denies GET before DNS. Configure the compiled policy, organization guard and trusted recursive DNS. No proxy or transparent interception. Check execution.result and execution.audit separately; do not automatically retry unknown delivery."
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/crates/https/examples/preflight.rs",
+                    "Complete source example"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/rust.md",
+                    "Client and limits"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/development/connection-guard.md",
+                    "Connection requirements"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Node.js / PHP / Laravel webhook",
+            "blocks": [
+              {
+                "type": "p",
+                "text": "npm already provides offline evaluation. For fixed JSON webhooks, build the matching separate native sender. PHP uses the documented Webhook class with proc_open; in Laravel register it as a service with administrator-controlled absolute paths for binary, profile and policy. Never accept those or the destination from request input. postJson attempts sending; start with the documented synthetic blocked example."
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/integrations.md",
+                    "Setup, blocked fixture and delivery semantics"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/integrations/php/Webhook.php",
+                    "PHP adapter"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "title": "CLI and IDE",
+            "blocks": [
+              {
+                "type": "p",
+                "text": "Use validate/evaluate for inputs, audit/inventory for saved events, diff for comparable periods and draft for unapproved candidates. IDE reviews Java candidates with a trusted matching CLI; it does not intercept traffic."
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/cli.md",
+                    "CLI"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/inventory.md",
+                    "Inventory"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/intellij.en.md",
+                    "IDE"
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "reference",
+        "title": "Reference & troubleshooting",
+        "lead": "Separate policy, guard, transmission and audit results. Keep sensitive inputs out of diagnostics.",
+        "sections": [
+          {
+            "title": "Read results",
+            "blocks": [
+              {
+                "type": "table",
+                "head": [
+                  "Result",
+                  "Meaning"
+                ],
+                "rows": [
+                  [
+                    "Allow / Deny",
+                    "Ordinary rule decision, not the actual sending outcome."
+                  ],
+                  [
+                    "Pending / Invalid",
+                    "Missing evidence or invalid input; not permission."
+                  ],
+                  [
+                    "Guard blocked",
+                    "Investigate rejected connection; do not bypass."
+                  ],
+                  [
+                    "not_sent",
+                    "No request sent."
+                  ],
+                  [
+                    "delivery_unknown",
+                    "May have reached recipient; investigate before retry."
+                  ],
+                  [
+                    "Audit error",
+                    "Record failure, not proof of delivery failure."
+                  ]
+                ]
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/SPEC.md",
+                    "Diagnostic contract"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/THREAT_MODEL.md",
+                    "Scope and limits"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/cli.md",
+                    "Exit codes"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Common problems",
+            "blocks": [
+              {
+                "type": "list",
+                "items": [
+                  "CLI absent: core/npm do not install it. Build matching source and check --json --version.",
+                  "Unexpected deny: check client, origin port, exact path, method and explicit deny.",
+                  "Pending: obtain complete resolution evidence; never coerce to allow.",
+                  "Webhook failed: check matching version/protocol, trusted fixed configuration and approved direct connection; never bypass guard.",
+                  "IDE UNKNOWN: select the matching trusted CLI, use Check CLI, verify project trust and Java scope.",
+                  "Proxy-only or unsupported transport: runtime is unsupported; use offline evaluation or an approved alternative."
+                ]
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/integrations.md",
+                    "Delivery semantics"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/PRIVACY.md",
+                    "Data handling"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/SUPPORT.md",
+                    "Support"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/issues/new/choose",
+                    "Report an issue (synthetic data)"
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "ja": [
+      {
+        "id": "",
+        "title": "インストール",
+        "lead": "クライアントごとにHTTP送信先を定義します。まずオフラインで判定し、実際に対応通信を止める場合は専用クライアントを使います。",
+        "sections": [
+          {
+            "title": "利用経路を選ぶ",
+            "blocks": [
+              {
+                "type": "table",
+                "head": [
+                  "経路",
+                  "用途",
+                  "導入状況"
+                ],
+                "rows": [
+                  [
+                    "Rust",
+                    "オフライン判定",
+                    "crates.io コア0.1.0・Rust stable"
+                  ],
+                  [
+                    "Node.js / TypeScript",
+                    "オフラインWasm判定",
+                    "npm・Node.js 22以上・Rust不要"
+                  ],
+                  [
+                    "CLI",
+                    "設定・JSONL・保存済み診断の検査",
+                    "同版ソースからビルド・コアとは別"
+                  ],
+                  [
+                    "専用Rust HTTPS",
+                    "対応通信を検査して送信",
+                    "ソースビルド・承認済み直結・信頼できるDNS"
+                  ],
+                  [
+                    "Node.js / PHP webhook",
+                    "固定宛先JSON送信",
+                    "同版送信バイナリ・PHP 8以上Unix・Node.js 22以上"
+                  ],
+                  [
+                    "IntelliJ IDEA",
+                    "Java送信候補・ローカルレポート",
+                    "検証キット・ソース。同版CLI別途・Marketplace審査中"
+                  ]
+                ]
+              },
+              {
+                "type": "p",
+                "text": "オフラインAllowはDNS・接続先・TLS・送達の確認ではありません。既存fetch・reqwest・Guzzle・ソケット・他プロセスには影響しません。専用クライアントはHTTPS直結・HTTP/1.1に対応します。"
+              }
+            ]
+          },
+          {
+            "title": "公開されたライブラリを導入",
+            "blocks": [
+              {
+                "type": "code",
+                "label": "Rust",
+                "lang": "sh",
+                "code": "cargo add outbound-policy-core@0.1.0"
+              },
+              {
+                "type": "code",
+                "label": "Node.js",
+                "lang": "sh",
+                "code": "npm install @akito_tsukahara/outbound-policy@0.1.0"
+              },
+              {
+                "type": "p",
+                "text": "自分のアプリ内で実行します。npmはオフラインWasmと型定義を含みますがネイティブ送信バイナリは含みません。"
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://crates.io/crates/outbound-policy-core/0.1.0",
+                    "crates.io"
+                  ],
+                  [
+                    "https://www.npmjs.com/package/@akito_tsukahara/outbound-policy",
+                    "npm"
+                  ],
+                  [
+                    "https://docs.rs/outbound-policy-core/0.1.0/outbound_policy_core/",
+                    "Rust API"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "title": "ソース・プレビュー版",
+            "blocks": [
+              {
+                "type": "p",
+                "text": "その他の機能と検証キットは同版ソース・リリースから取得します。古いリリースノートやタグの未公開表記ではなく上記の現行配布を参照してください。元の配布物は変更しません。"
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/releases/tag/v0.1.0",
+                    "リリース配布物"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/cli.md",
+                    "CLI"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/rust.md",
+                    "専用HTTPS"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/integrations.md",
+                    "Node/PHP連携"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/intellij.md",
+                    "IDE互換性"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "title": "更新と復旧",
+            "blocks": [
+              {
+                "type": "p",
+                "text": "送信バイナリ・Node/PHPアダプターの版を揃え、送信前に版・protocolを照合。以前の信頼済みIDE/CLIの組を保管します。版一致だけで発行者を証明できません。"
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/integrations.md",
+                    "版と送信結果の検査"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/SUPPORT.md",
+                    "サポート"
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "quickstart",
+        "title": "クイックスタート",
+        "lead": "請求クライアントの架空宛先へのPOSTだけを許可します。DNSやHTTPの実通信は行いません。",
+        "sections": [
+          {
+            "title": "ポリシーを作成",
+            "blocks": [
+              {
+                "type": "p",
+                "text": "次の例で使う billing.json をCargo.tomlまたはpackage.jsonの横に保存します。"
+              },
+              {
+                "type": "code",
+                "label": "billing.json",
+                "lang": "json",
+                "code": "{\n  \"schema_version\": 1,\n  \"policy_version\": \"billing-08\",\n  \"mode\": \"enforce\",\n  \"rules\": [\n    {\n      \"id\": \"invoice-notification\",\n      \"effect\": \"allow\",\n      \"client\": \"billing\",\n      \"origin\": \"https://notify.example\",\n      \"methods\": [\n        \"POST\"\n      ],\n      \"path\": \"/v1/invoices\"\n    }\n  ]\n}"
+              }
+            ]
+          },
+          {
+            "title": "Rust（新規プロジェクト）",
+            "blocks": [
+              {
+                "type": "code",
+                "label": "Terminal",
+                "lang": "sh",
+                "code": "cargo new --bin outbound-rust-demo\ncd outbound-rust-demo\ncargo add outbound-policy-core@0.1.0"
+              },
+              {
+                "type": "p",
+                "text": "billing.jsonを保存しsrc/main.rsを置き換えます。"
+              },
+              {
+                "type": "code",
+                "label": "src/main.rs",
+                "lang": "rust",
+                "code": "use outbound_policy_core::{ConfigError, Policy, RequestObservation, Resolution};\n\nfn main() -> Result<(), ConfigError> {\n    let policy = Policy::parse_schema(include_str!(\"../billing.json\"))?.compile()?;\n    for method in [\"POST\", \"GET\"] {\n        let result = policy.evaluate(&RequestObservation {\n            client: \"billing\",\n            method,\n            raw_url: \"https://notify.example/v1/invoices\",\n            resolution: Resolution::NotRun,\n        });\n        println!(\"{method}  {:?}  {:?}\", result.verdict, result.reason);\n    }\n    Ok(())\n}"
+              },
+              {
+                "type": "code",
+                "label": "実行",
+                "lang": "sh",
+                "code": "cargo run"
+              },
+              {
+                "type": "code",
+                "label": "期待する出力",
+                "lang": "text",
+                "code": "POST  Allow  ExplicitAllow\nGET  Deny  NoMatch"
+              },
+              {
+                "type": "p",
+                "text": "methodsを [\"GET\"] に変えると判定が逆になります。ローカル通常判定であって送信ではありません。"
+              }
+            ]
+          },
+          {
+            "title": "Node.js（新規プロジェクト）",
+            "blocks": [
+              {
+                "type": "code",
+                "label": "Terminal",
+                "lang": "sh",
+                "code": "mkdir outbound-node-demo\ncd outbound-node-demo\nnpm init -y\nnpm install @akito_tsukahara/outbound-policy@0.1.0"
+              },
+              {
+                "type": "p",
+                "text": "同じ billing.json と check.mjs を保存します。"
+              },
+              {
+                "type": "code",
+                "label": "check.mjs",
+                "lang": "js",
+                "code": "import { readFileSync } from 'node:fs';\nimport { Policy } from '@akito_tsukahara/outbound-policy';\n\nconst policy = new Policy(readFileSync('billing.json', 'utf8'));\ntry {\n  for (const method of ['POST', 'GET']) {\n    const result = policy.evaluate({\n      client: 'billing', method, raw_url: 'https://notify.example/v1/invoices'\n    });\n    console.log(method, result.verdict, result.reason);\n  }\n} finally {\n  policy.close();\n}"
+              },
+              {
+                "type": "code",
+                "label": "実行",
+                "lang": "sh",
+                "code": "node check.mjs"
+              },
+              {
+                "type": "code",
+                "label": "期待する出力",
+                "lang": "text",
+                "code": "POST allow explicit_allow\nGET deny no_match"
+              }
+            ]
+          },
+          {
+            "title": "CLIで保存済みリクエストを検査",
+            "blocks": [
+              {
+                "type": "p",
+                "text": "Rust stableとGitを用意し、新規チェックアウト。依存取得には通信を使う場合がありますが評価はオフラインです。"
+              },
+              {
+                "type": "code",
+                "label": "Terminal",
+                "lang": "sh",
+                "code": "git clone --branch v0.1.0 https://github.com/AkitoTsukahara/outbound-policy.git outbound-cli-demo\ncd outbound-cli-demo\ncargo run --locked -p outbound-policy-cli -- validate examples/billing-enforce.json\ncargo run --locked -p outbound-policy-cli -- --json evaluate examples/billing-enforce.json fixtures/observations.jsonl"
+              },
+              {
+                "type": "p",
+                "text": "validateは成功。evaluateは2件の判定を出し、GET拒否で終了コード1。4も許可ではありません。"
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/cli.md",
+                    "CLI終了コード"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/rust.md",
+                    "専用クライアントと未送信例"
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "configuration",
+        "title": "設定",
+        "lead": "通常ルールと接続ガードは別々の責任を持ちます。",
+        "sections": [
+          {
+            "title": "ポリシーファイル",
+            "blocks": [
+              {
+                "type": "code",
+                "label": "billing.json",
+                "lang": "json",
+                "code": "{\n  \"schema_version\": 1,\n  \"policy_version\": \"billing-08\",\n  \"mode\": \"enforce\",\n  \"rules\": [\n    {\n      \"id\": \"invoice-notification\",\n      \"effect\": \"allow\",\n      \"client\": \"billing\",\n      \"origin\": \"https://notify.example\",\n      \"methods\": [\n        \"POST\"\n      ],\n      \"path\": \"/v1/invoices\"\n    }\n  ]\n}"
+              },
+              {
+                "type": "table",
+                "head": [
+                  "キー",
+                  "意味"
+                ],
+                "rows": [
+                  [
+                    "schema_version",
+                    "入力スキーマ（1）。"
+                  ],
+                  [
+                    "policy_version",
+                    "レビューする版の識別子。"
+                  ],
+                  [
+                    "mode",
+                    "discovery / report_only / enforce"
+                  ],
+                  [
+                    "rules.id / effect",
+                    "一意なIDとallow/deny。"
+                  ],
+                  [
+                    "client",
+                    "クライアントID。"
+                  ],
+                  [
+                    "origin",
+                    "スキーム・ホスト・ポート。"
+                  ],
+                  [
+                    "methods",
+                    "明示的なHTTPメソッド。"
+                  ],
+                  [
+                    "path",
+                    "完全一致・末尾 / も区別。省略は全パス。"
+                  ]
+                ]
+              },
+              {
+                "type": "p",
+                "text": "明示的拒否が優先、一致する許可なしは拒否。IP条件は完全な名前解決が必要。pending/invalidは許可ではありません。重複キー検出のため元のJSON文字列を渡します。"
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/SPEC.md",
+                    "全設定・判定契約"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "title": "動作モード",
+            "blocks": [
+              {
+                "type": "table",
+                "head": [
+                  "モード",
+                  "通常拒否・ガード許可の場合"
+                ],
+                "rows": [
+                  [
+                    "discovery",
+                    "送信され得る。観測と記録。"
+                  ],
+                  [
+                    "report_only",
+                    "送信され得る。違反を通知。"
+                  ],
+                  [
+                    "enforce",
+                    "送信前に遮断。"
+                  ]
+                ]
+              },
+              {
+                "type": "p",
+                "text": "未承認の内部宛先・不完全な名前解決は全モードで遮断。オフライン評価は送信しません。Discovery下書きは承認済みルールではありません。"
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/THREAT_MODEL.md",
+                    "脅威モデル"
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "usage",
+        "title": "機能別ガイド",
+        "lead": "適切な連携経路を選び、実送信前に信頼境界を確認します。",
+        "sections": [
+          {
+            "title": "段階導入",
+            "blocks": [
+              {
+                "type": "list",
+                "items": [
+                  "狭いルールをレビューし合成入力をオフラインで判定。",
+                  "承認済みの直結HTTPS環境でdiscoveryの観測を記録。網羅性と候補を確認。",
+                  "report_onlyで通常違反を把握。ガード拒否は引き続き遮断。",
+                  "完全な期間比較とルールレビュー後にenforce、アプリ挙動と復旧手順を確認。"
+                ]
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/inventory.md",
+                    "インベントリ・期間比較"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Rust専用HTTPS",
+            "blocks": [
+              {
+                "type": "p",
+                "text": "ソースpreflight例はDNS前にGETを拒否します。コンパイル済みポリシー・組織ガード・信頼できる再帰DNSを設定。proxy・透過捕捉は未対応です。execution.result と execution.audit を分離し、送達不明を自動再送しません。"
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/crates/https/examples/preflight.rs",
+                    "preflightソース例"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/rust.md",
+                    "クライアントと制約"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/development/connection-guard.md",
+                    "接続条件"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "title": "Node.js / PHP / Laravel Webhook",
+            "blocks": [
+              {
+                "type": "p",
+                "text": "npmのオフライン判定は公開済み。固定宛先JSON Webhookは同版の送信用バイナリを別途ビルドします。PHPはproc_openと文書化されたWebhookクラス。Laravelでは管理者が固定した絶対パス（実行ファイル・プロファイル・設定）でサービス登録し、リクエスト入力から選ばせません。postJsonは送信を試みるため、まず合成遮断例を確認します。"
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/integrations.md",
+                    "導入・合成遮断例・送信結果"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/integrations/php/Webhook.php",
+                    "PHPアダプター"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "title": "CLIとIDE",
+            "blocks": [
+              {
+                "type": "p",
+                "text": "入力はvalidate/evaluate、保存済みイベントはaudit/inventory、比較可能期間はdiff、未承認候補はdraft。IDEは信頼済み同版CLIでJava候補を調べ、通信は捕捉しません。"
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/cli.md",
+                    "CLI"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/inventory.md",
+                    "集計"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/intellij.md",
+                    "IDE"
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "reference",
+        "title": "リファレンス・トラブル対応",
+        "lead": "通常判定・ガード・送信・監査記録を区別します。診断に機密入力を出さないでください。",
+        "sections": [
+          {
+            "title": "結果の読み方",
+            "blocks": [
+              {
+                "type": "table",
+                "head": [
+                  "結果",
+                  "意味"
+                ],
+                "rows": [
+                  [
+                    "Allow / Deny",
+                    "通常判定、実送信結果とは別。"
+                  ],
+                  [
+                    "Pending / Invalid",
+                    "情報不足・不正入力。許可ではない。"
+                  ],
+                  [
+                    "ガード遮断",
+                    "拒否の原因を確認。回避しない。"
+                  ],
+                  [
+                    "not_sent",
+                    "未送信。"
+                  ],
+                  [
+                    "delivery_unknown",
+                    "届いた可能性がある。再試行前に調査。"
+                  ],
+                  [
+                    "監査エラー",
+                    "記録失敗。通信失敗とは限らない。"
+                  ]
+                ]
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/SPEC.md",
+                    "診断契約"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/THREAT_MODEL.md",
+                    "保護範囲"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/cli.md",
+                    "終了コード"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "title": "うまくいかないとき",
+            "blocks": [
+              {
+                "type": "list",
+                "items": [
+                  "CLIがない：コア/npmとは別。同版ソースからビルドし --json --version を確認。",
+                  "意図しない拒否：client・Originポート・完全一致path・method・明示的拒否を確認。",
+                  "Pending：完全な名前解決の根拠を確認し、allowに変換しない。",
+                  "Webhookエラー：同版protocol・信頼できる固定設定・承認済み直結を確認。ガードを回避しない。",
+                  "IDE UNKNOWN：信頼済み同版CLI・Check CLI・プロジェクトの信頼・Java範囲を確認。",
+                  "proxy必須など未対応環境：専用クライアントは利用できない。オフライン判定または承認済みの代替手段を使う。"
+                ]
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/integrations.md",
+                    "送信結果"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/PRIVACY.md",
+                    "データ取り扱い"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/SUPPORT.md",
+                    "サポート"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/issues/new/choose",
+                    "Issue報告（合成データのみ）"
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

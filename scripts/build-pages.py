@@ -32,5 +32,7 @@ if out.exists():
 out.mkdir(parents=True)
 for name in ["index.html", "style.css", "app.js", "route.svg", "icon.svg"]:
     shutil.copyfile(root / "site" / name, out / name)
+subprocess.run(["node", "scripts/render-user-docs.cjs", "--check"], cwd=root, check=True)
+shutil.copytree(root / "site" / "docs", out / "docs")
 (out / "demo.js").write_text("const demo = " + json.dumps(demo) + ";\n")
 print(f"Verified {len(results)} CLI decisions for {config['policy_version']}")

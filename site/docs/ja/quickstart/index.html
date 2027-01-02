@@ -1,0 +1,99 @@
+<!doctype html>
+<!-- Generated from docs/user-guide/content.json by scripts/render-user-docs.cjs. Edit source, then regenerate. -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="請求クライアントの架空宛先へのPOSTだけを許可します。DNSやHTTPの実通信は行いません。">
+<title>クイックスタート · Outbound Policy ドキュメント</title>
+<link rel="stylesheet" href="../../docs.css">
+<script defer src="../../docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">本文へ移動</a>
+<header class="top"><div class="top-inner"><a class="brand" href="../../../index.html?lang=ja">Outbound Policy</a><span class="version">v0.1.0</span><nav aria-label="プロジェクト"><a href="../index.html">ドキュメント</a><a href="https://github.com/AkitoTsukahara/outbound-policy">GitHub</a><a lang="en" hreflang="en" href="../../quickstart/index.html">English</a></nav></div></header>
+<div class="layout">
+<aside class="sidebar"><nav aria-label="ドキュメントナビゲーション">
+<div class="nav-title">はじめに</div><ul><li><a href="../index.html">インストール</a></li><li><a href="index.html" aria-current="page">クイックスタート</a></li><li><a href="../configuration/index.html">設定</a></li></ul>
+<div class="nav-title">利用・リファレンス</div><ul><li><a href="../usage/index.html">機能別ガイド</a></li><li><a href="../reference/index.html">リファレンス・トラブル対応</a></li></ul>
+<div class="nav-title">プロジェクト</div><ul><li><a href="https://github.com/AkitoTsukahara/outbound-policy/releases/tag/v0.1.0">配布物</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/SUPPORT.md">サポート</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/SECURITY.md">セキュリティ報告</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/PRIVACY.md">プライバシー</a></li></ul>
+</nav></aside>
+<main id="main"><div class="breadcrumb">ドキュメント / v0.1.0</div><h1>クイックスタート</h1><p class="lead">請求クライアントの架空宛先へのPOSTだけを許可します。DNSやHTTPの実通信は行いません。</p>
+<section id="section-1"><h2>ポリシーを作成</h2>
+<p>次の例で使う billing.json をCargo.tomlまたはpackage.jsonの横に保存します。</p>
+<div class="code-block"><div class="code-head"><span>billing.json</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-json">{
+  &quot;schema_version&quot;: 1,
+  &quot;policy_version&quot;: &quot;billing-08&quot;,
+  &quot;mode&quot;: &quot;enforce&quot;,
+  &quot;rules&quot;: [
+    {
+      &quot;id&quot;: &quot;invoice-notification&quot;,
+      &quot;effect&quot;: &quot;allow&quot;,
+      &quot;client&quot;: &quot;billing&quot;,
+      &quot;origin&quot;: &quot;https://notify.example&quot;,
+      &quot;methods&quot;: [
+        &quot;POST&quot;
+      ],
+      &quot;path&quot;: &quot;/v1/invoices&quot;
+    }
+  ]
+}</code></pre></div></section>
+<section id="section-2"><h2>Rust（新規プロジェクト）</h2>
+<div class="code-block"><div class="code-head"><span>Terminal</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-sh">cargo new --bin outbound-rust-demo
+cd outbound-rust-demo
+cargo add outbound-policy-core@0.1.0</code></pre></div>
+<p>billing.jsonを保存しsrc/main.rsを置き換えます。</p>
+<div class="code-block"><div class="code-head"><span>src/main.rs</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-rust">use outbound_policy_core::{ConfigError, Policy, RequestObservation, Resolution};
+
+fn main() -&gt; Result&lt;(), ConfigError&gt; {
+    let policy = Policy::parse_schema(include_str!(&quot;../billing.json&quot;))?.compile()?;
+    for method in [&quot;POST&quot;, &quot;GET&quot;] {
+        let result = policy.evaluate(&amp;RequestObservation {
+            client: &quot;billing&quot;,
+            method,
+            raw_url: &quot;https://notify.example/v1/invoices&quot;,
+            resolution: Resolution::NotRun,
+        });
+        println!(&quot;{method}  {:?}  {:?}&quot;, result.verdict, result.reason);
+    }
+    Ok(())
+}</code></pre></div>
+<div class="code-block"><div class="code-head"><span>実行</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-sh">cargo run</code></pre></div>
+<div class="code-block"><div class="code-head"><span>期待する出力</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-text">POST  Allow  ExplicitAllow
+GET  Deny  NoMatch</code></pre></div>
+<p>methodsを [&quot;GET&quot;] に変えると判定が逆になります。ローカル通常判定であって送信ではありません。</p></section>
+<section id="section-3"><h2>Node.js（新規プロジェクト）</h2>
+<div class="code-block"><div class="code-head"><span>Terminal</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-sh">mkdir outbound-node-demo
+cd outbound-node-demo
+npm init -y
+npm install @akito_tsukahara/outbound-policy@0.1.0</code></pre></div>
+<p>同じ billing.json と check.mjs を保存します。</p>
+<div class="code-block"><div class="code-head"><span>check.mjs</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-js">import { readFileSync } from &#39;node:fs&#39;;
+import { Policy } from &#39;@akito_tsukahara/outbound-policy&#39;;
+
+const policy = new Policy(readFileSync(&#39;billing.json&#39;, &#39;utf8&#39;));
+try {
+  for (const method of [&#39;POST&#39;, &#39;GET&#39;]) {
+    const result = policy.evaluate({
+      client: &#39;billing&#39;, method, raw_url: &#39;https://notify.example/v1/invoices&#39;
+    });
+    console.log(method, result.verdict, result.reason);
+  }
+} finally {
+  policy.close();
+}</code></pre></div>
+<div class="code-block"><div class="code-head"><span>実行</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-sh">node check.mjs</code></pre></div>
+<div class="code-block"><div class="code-head"><span>期待する出力</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-text">POST allow explicit_allow
+GET deny no_match</code></pre></div></section>
+<section id="section-4"><h2>CLIで保存済みリクエストを検査</h2>
+<p>Rust stableとGitを用意し、新規チェックアウト。依存取得には通信を使う場合がありますが評価はオフラインです。</p>
+<div class="code-block"><div class="code-head"><span>Terminal</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-sh">git clone --branch v0.1.0 https://github.com/AkitoTsukahara/outbound-policy.git outbound-cli-demo
+cd outbound-cli-demo
+cargo run --locked -p outbound-policy-cli -- validate examples/billing-enforce.json
+cargo run --locked -p outbound-policy-cli -- --json evaluate examples/billing-enforce.json fixtures/observations.jsonl</code></pre></div>
+<p>validateは成功。evaluateは2件の判定を出し、GET拒否で終了コード1。4も許可ではありません。</p>
+<ul class="links"><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/cli.md">CLI終了コード</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/rust.md">専用クライアントと未送信例</a></li></ul></section>
+<nav class="pagination" aria-label="前後のページ"><a rel="prev" href="../index.html">前へ：インストール</a><a rel="next" href="../configuration/index.html">次へ：設定</a></nav></main>
+<aside class="toc"><nav aria-label="このページの内容"><div class="nav-title">このページの内容</div><ul><li><a href="#section-1">ポリシーを作成</a></li><li><a href="#section-2">Rust（新規プロジェクト）</a></li><li><a href="#section-3">Node.js（新規プロジェクト）</a></li><li><a href="#section-4">CLIで保存済みリクエストを検査</a></li></ul></nav></aside></div>
+<footer><a href="../../../index.html?lang=ja">Outbound Policy</a><span>MITライセンス</span><a href="https://github.com/AkitoTsukahara/outbound-policy/issues/new/choose">フィードバック</a></footer>
+</body></html>

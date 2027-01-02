@@ -4,30 +4,13 @@
 
 Define which HTTP destinations each server-side client can use. Rules match a client ID, origin and method, with optional path and IP constraints. Use the offline evaluator to review requests, or route supported traffic through the dedicated Rust HTTPS client to enforce a policy.
 
-[Interactive demo](https://akitotsukahara.github.io/outbound-policy/?lang=en#playground) · [Rust](docs/rust.md) · [CLI](docs/cli.md) · [日本語](README.md)
+**[Documentation (installation, quickstart, configuration and usage)](https://akitotsukahara.github.io/outbound-policy/docs/)** · [Interactive demo](https://akitotsukahara.github.io/outbound-policy/?lang=en#playground) · [Rust](docs/rust.md) · [CLI](docs/cli.md) · [日本語](README.md)
 
 Download the [0.1.0 source and Apple Silicon test kit](https://github.com/AkitoTsukahara/outbound-policy/releases/tag/v0.1.0) from GitHub Releases. The IDE plugin is pending release on JetBrains Marketplace. The examples below use reserved hostnames and run without sending HTTP requests.
 
-## Try a billing notification
-
-Install stable Rust and Git. Run the example from a fresh checkout.
-
-```sh
-git clone https://github.com/AkitoTsukahara/outbound-policy.git
-cd outbound-policy
-cargo run --locked -p outbound-policy-core --example billing
-```
-
-The [example policy](examples/billing-enforce.json) allows the billing client to POST to the invoice endpoint. The [input file](fixtures/observations.jsonl) contains two requests to the same URL.
-
-| Method | Decision | Reason |
-| --- | --- | --- |
-| POST | Allow | Matches the invoice-notification rule |
-| GET | Deny | No matching rule |
-
-The [Rust example](crates/core/examples/billing.rs) evaluates both requests locally. Change the allowed method in examples/billing-enforce.json and run the evaluation again to see how the decisions change. Omitting a path constraint allows all paths on that origin.
-
 ## Add the Rust library
+
+For a new project, run `cargo new --bin outbound-demo` and `cd outbound-demo`. The [quickstart](https://akitotsukahara.github.io/outbound-policy/docs/quickstart/) walks through complete Rust and Node.js examples without cloning this repository.
 
 Add the [core crate](https://crates.io/crates/outbound-policy-core) to your app’s Cargo.toml. Copy [billing-enforce.json](examples/billing-enforce.json) next to Cargo.toml, put the Rust code below in src/main.rs and run `cargo run`.
 
@@ -56,6 +39,27 @@ fn main() -> Result<(), ConfigError> {
 ```
 
 Explicit denies take precedence. Missing matches are denied. Treat `Pending` and `Invalid` as unresolved. To block ordinary violations, use the dedicated HTTPS client in `enforce` mode. In `discovery` and `report_only`, requests that violate the policy may still be sent if the connection guard accepts them.
+
+## Try a billing notification
+
+Use this alternative route to try the source repository sample.
+
+Install stable Rust and Git. Run the example from a fresh checkout.
+
+```sh
+git clone https://github.com/AkitoTsukahara/outbound-policy.git
+cd outbound-policy
+cargo run --locked -p outbound-policy-core --example billing
+```
+
+The [example policy](examples/billing-enforce.json) allows the billing client to POST to the invoice endpoint. The [input file](fixtures/observations.jsonl) contains two requests to the same URL.
+
+| Method | Decision | Reason |
+| --- | --- | --- |
+| POST | Allow | Matches the invoice-notification rule |
+| GET | Deny | No matching rule |
+
+The [Rust example](crates/core/examples/billing.rs) evaluates both requests locally. Change the allowed method in examples/billing-enforce.json and run the evaluation again to see how the decisions change. Omitting a path constraint allows all paths on that origin.
 
 ## Other integrations
 

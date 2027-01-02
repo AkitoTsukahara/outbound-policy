@@ -1,0 +1,39 @@
+<!doctype html>
+<!-- Generated from docs/user-guide/content.json by scripts/render-user-docs.cjs. Edit source, then regenerate. -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="クライアントごとにHTTP送信先を定義します。まずオフラインで判定し、実際に対応通信を止める場合は専用クライアントを使います。">
+<title>インストール · Outbound Policy ドキュメント</title>
+<link rel="stylesheet" href="../docs.css">
+<script defer src="../docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">本文へ移動</a>
+<header class="top"><div class="top-inner"><a class="brand" href="../../index.html?lang=ja">Outbound Policy</a><span class="version">v0.1.0</span><nav aria-label="プロジェクト"><a href="index.html">ドキュメント</a><a href="https://github.com/AkitoTsukahara/outbound-policy">GitHub</a><a lang="en" hreflang="en" href="../index.html">English</a></nav></div></header>
+<div class="layout">
+<aside class="sidebar"><nav aria-label="ドキュメントナビゲーション">
+<div class="nav-title">はじめに</div><ul><li><a href="index.html" aria-current="page">インストール</a></li><li><a href="quickstart/index.html">クイックスタート</a></li><li><a href="configuration/index.html">設定</a></li></ul>
+<div class="nav-title">利用・リファレンス</div><ul><li><a href="usage/index.html">機能別ガイド</a></li><li><a href="reference/index.html">リファレンス・トラブル対応</a></li></ul>
+<div class="nav-title">プロジェクト</div><ul><li><a href="https://github.com/AkitoTsukahara/outbound-policy/releases/tag/v0.1.0">配布物</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/SUPPORT.md">サポート</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/SECURITY.md">セキュリティ報告</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/PRIVACY.md">プライバシー</a></li></ul>
+</nav></aside>
+<main id="main"><div class="breadcrumb">ドキュメント / v0.1.0</div><h1>インストール</h1><p class="lead">クライアントごとにHTTP送信先を定義します。まずオフラインで判定し、実際に対応通信を止める場合は専用クライアントを使います。</p>
+<section id="section-1"><h2>利用経路を選ぶ</h2>
+<div class="table-wrap" tabindex="0"><table><thead><tr><th scope="col">経路</th><th scope="col">用途</th><th scope="col">導入状況</th></tr></thead><tbody><tr><th scope="row">Rust</th><td>オフライン判定</td><td>crates.io コア0.1.0・Rust stable</td></tr><tr><th scope="row">Node.js / TypeScript</th><td>オフラインWasm判定</td><td>npm・Node.js 22以上・Rust不要</td></tr><tr><th scope="row">CLI</th><td>設定・JSONL・保存済み診断の検査</td><td>同版ソースからビルド・コアとは別</td></tr><tr><th scope="row">専用Rust HTTPS</th><td>対応通信を検査して送信</td><td>ソースビルド・承認済み直結・信頼できるDNS</td></tr><tr><th scope="row">Node.js / PHP webhook</th><td>固定宛先JSON送信</td><td>同版送信バイナリ・PHP 8以上Unix・Node.js 22以上</td></tr><tr><th scope="row">IntelliJ IDEA</th><td>Java送信候補・ローカルレポート</td><td>検証キット・ソース。同版CLI別途・Marketplace審査中</td></tr></tbody></table></div>
+<p>オフラインAllowはDNS・接続先・TLS・送達の確認ではありません。既存fetch・reqwest・Guzzle・ソケット・他プロセスには影響しません。専用クライアントはHTTPS直結・HTTP/1.1に対応します。</p></section>
+<section id="section-2"><h2>公開されたライブラリを導入</h2>
+<div class="code-block"><div class="code-head"><span>Rust</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-sh">cargo add outbound-policy-core@0.1.0</code></pre></div>
+<div class="code-block"><div class="code-head"><span>Node.js</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-sh">npm install @akito_tsukahara/outbound-policy@0.1.0</code></pre></div>
+<p>自分のアプリ内で実行します。npmはオフラインWasmと型定義を含みますがネイティブ送信バイナリは含みません。</p>
+<ul class="links"><li><a href="https://crates.io/crates/outbound-policy-core/0.1.0">crates.io</a></li><li><a href="https://www.npmjs.com/package/@akito_tsukahara/outbound-policy">npm</a></li><li><a href="https://docs.rs/outbound-policy-core/0.1.0/outbound_policy_core/">Rust API</a></li></ul></section>
+<section id="section-3"><h2>ソース・プレビュー版</h2>
+<p>その他の機能と検証キットは同版ソース・リリースから取得します。古いリリースノートやタグの未公開表記ではなく上記の現行配布を参照してください。元の配布物は変更しません。</p>
+<ul class="links"><li><a href="https://github.com/AkitoTsukahara/outbound-policy/releases/tag/v0.1.0">リリース配布物</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/cli.md">CLI</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/rust.md">専用HTTPS</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/integrations.md">Node/PHP連携</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/intellij.md">IDE互換性</a></li></ul></section>
+<section id="section-4"><h2>更新と復旧</h2>
+<p>送信バイナリ・Node/PHPアダプターの版を揃え、送信前に版・protocolを照合。以前の信頼済みIDE/CLIの組を保管します。版一致だけで発行者を証明できません。</p>
+<ul class="links"><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/integrations.md">版と送信結果の検査</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/SUPPORT.md">サポート</a></li></ul></section>
+<nav class="pagination" aria-label="前後のページ"><span></span><a rel="next" href="quickstart/index.html">次へ：クイックスタート</a></nav></main>
+<aside class="toc"><nav aria-label="このページの内容"><div class="nav-title">このページの内容</div><ul><li><a href="#section-1">利用経路を選ぶ</a></li><li><a href="#section-2">公開されたライブラリを導入</a></li><li><a href="#section-3">ソース・プレビュー版</a></li><li><a href="#section-4">更新と復旧</a></li></ul></nav></aside></div>
+<footer><a href="../../index.html?lang=ja">Outbound Policy</a><span>MITライセンス</span><a href="https://github.com/AkitoTsukahara/outbound-policy/issues/new/choose">フィードバック</a></footer>
+</body></html>
