@@ -1,0 +1,38 @@
+name: Documentation quickstart
+on:
+  pull_request:
+    paths:
+      - 'docs/user-guide/**'
+      - 'site/docs/**'
+      - 'scripts/test-user-quickstart.cjs'
+      - 'scripts/render-user-docs.cjs'
+      - '.github/workflows/docs-quickstart.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'docs/user-guide/**'
+      - 'site/docs/**'
+      - 'scripts/test-user-quickstart.cjs'
+      - 'scripts/render-user-docs.cjs'
+      - '.github/workflows/docs-quickstart.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  published-quickstart:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - run: rustup toolchain install stable --profile minimal
+      - run: node scripts/render-user-docs.cjs --check
+      - run: node scripts/test-user-quickstart.cjs --check
+      - name: Execute examples using published registry packages
+        env:
+          RUSTUP_TOOLCHAIN: stable
+        run: node scripts/test-user-quickstart.cjs
