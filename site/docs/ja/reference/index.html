@@ -1,0 +1,31 @@
+<!doctype html>
+<!-- Generated from docs/user-guide/content.json by scripts/render-user-docs.cjs. Edit source, then regenerate. -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="通常判定・ガード・送信・監査記録を区別します。診断に機密入力を出さないでください。">
+<title>リファレンス・トラブル対応 · Outbound Policy ドキュメント</title>
+<link rel="stylesheet" href="../../docs.css">
+<script defer src="../../docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">本文へ移動</a>
+<header class="top"><div class="top-inner"><a class="brand" href="../../../index.html?lang=ja">Outbound Policy</a><span class="version">v0.1.0</span><nav aria-label="プロジェクト"><a href="../index.html">ドキュメント</a><a href="https://github.com/AkitoTsukahara/outbound-policy">GitHub</a><a lang="en" hreflang="en" href="../../reference/index.html">English</a></nav></div></header>
+<div class="layout">
+<aside class="sidebar"><nav aria-label="ドキュメントナビゲーション">
+<div class="nav-title">はじめに</div><ul><li><a href="../index.html">インストール</a></li><li><a href="../quickstart/index.html">クイックスタート</a></li><li><a href="../configuration/index.html">設定</a></li></ul>
+<div class="nav-title">利用・リファレンス</div><ul><li><a href="../usage/index.html">機能別ガイド</a></li><li><a href="index.html" aria-current="page">リファレンス・トラブル対応</a></li></ul>
+<div class="nav-title">プロジェクト</div><ul><li><a href="https://github.com/AkitoTsukahara/outbound-policy/releases/tag/v0.1.0">配布物</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/SUPPORT.md">サポート</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/SECURITY.md">セキュリティ報告</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/PRIVACY.md">プライバシー</a></li></ul>
+</nav></aside>
+<main id="main"><div class="breadcrumb">ドキュメント / v0.1.0</div><h1>リファレンス・トラブル対応</h1><p class="lead">通常判定・ガード・送信・監査記録を区別します。診断に機密入力を出さないでください。</p>
+<section id="section-1"><h2>結果の読み方</h2>
+<div class="table-wrap" tabindex="0"><table><thead><tr><th scope="col">結果</th><th scope="col">意味</th></tr></thead><tbody><tr><th scope="row">Allow / Deny</th><td>通常判定、実送信結果とは別。</td></tr><tr><th scope="row">Pending / Invalid</th><td>情報不足・不正入力。許可ではない。</td></tr><tr><th scope="row">ガード遮断</th><td>拒否の原因を確認。回避しない。</td></tr><tr><th scope="row">not_sent</th><td>未送信。</td></tr><tr><th scope="row">delivery_unknown</th><td>届いた可能性がある。再試行前に調査。</td></tr><tr><th scope="row">監査エラー</th><td>記録失敗。通信失敗とは限らない。</td></tr></tbody></table></div>
+<ul class="links"><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/SPEC.md">診断契約</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/THREAT_MODEL.md">保護範囲</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/cli.md">終了コード</a></li></ul></section>
+<section id="section-2"><h2>うまくいかないとき</h2>
+<ul><li>CLIがない：コア/npmとは別。同版ソースからビルドし --json --version を確認。</li><li>意図しない拒否：client・Originポート・完全一致path・method・明示的拒否を確認。</li><li>Pending：完全な名前解決の根拠を確認し、allowに変換しない。</li><li>Webhookエラー：同版protocol・信頼できる固定設定・承認済み直結を確認。ガードを回避しない。</li><li>IDE UNKNOWN：信頼済み同版CLI・Check CLI・プロジェクトの信頼・Java範囲を確認。</li><li>proxy必須など未対応環境：専用クライアントは利用できない。オフライン判定または承認済みの代替手段を使う。</li></ul>
+<ul class="links"><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/integrations.md">送信結果</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/PRIVACY.md">データ取り扱い</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/SUPPORT.md">サポート</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/issues/new/choose">Issue報告（合成データのみ）</a></li></ul></section>
+<nav class="pagination" aria-label="前後のページ"><a rel="prev" href="../usage/index.html">前へ：機能別ガイド</a></nav></main>
+<aside class="toc"><nav aria-label="このページの内容"><div class="nav-title">このページの内容</div><ul><li><a href="#section-1">結果の読み方</a></li><li><a href="#section-2">うまくいかないとき</a></li></ul></nav></aside></div>
+<footer><a href="../../../index.html?lang=ja">Outbound Policy</a><span>MITライセンス</span><a href="https://github.com/AkitoTsukahara/outbound-policy/issues/new/choose">フィードバック</a></footer>
+</body></html>

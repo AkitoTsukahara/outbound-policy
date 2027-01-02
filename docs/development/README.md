@@ -29,7 +29,7 @@ cargo test --workspace --locked
 - [コア API・配布の決定事項](../../ARCHITECTURE.md) · [ロードマップ](../../ROADMAP.md)
 - [競合 OSS 比較](../research/oss-comparison.md) · [実測結果と受け入れ試験](../research/verification.md)
 
-[MIT License](../../LICENSE)。[npm](npm.md) と Rust コアの crates.io 初回公開（[#53](https://github.com/AkitoTsukahara/outbound-policy/issues/53)）を準備しています。検証後、承認を得てから公開します。
+[MIT License](../../LICENSE)。npm と Rust コアの crates.io は 0.1.0 を公開済みです（[#53](https://github.com/AkitoTsukahara/outbound-policy/issues/53)・[現在の導入ガイド](../../README.md)）。他経路の配布状況と次回公開の手順は [npm](npm.md)・[リリース手順](release.md) を参照してください。
 
 ## 依存関係の更新
 
@@ -43,12 +43,14 @@ GitHub Actions では GitHub 提供の [checkout v7](https://github.com/actions/
 
 ## GitHub Pages
 
-[サイト](https://akitotsukahara.github.io/outbound-policy/) は `site/` を元に生成する。Rust stable と Python 3.9 以上で、ルートから次を実行し http://127.0.0.1:8000/ を開く。
+[サイト](https://akitotsukahara.github.io/outbound-policy/) は `site/` を元に生成する。Rust stable、Python 3.9 以上、Node.js 22 以上で、ルートから次を実行し http://127.0.0.1:8000/ を開く。
 
 ```sh
 python3 scripts/build-pages.py
 python3 -m http.server --bind 127.0.0.1 --directory target/pages 8000
 ```
+
+専用ドキュメントは [本文の編集手順](../user-guide/README.md) に従い日英を更新して `node scripts/render-user-docs.cjs` で再生成する。Pages ビルドは `--check` で生成結果を確認し、`site/docs/` の静的ページをコピーする。
 
 生成時に CLI で24通りを評価し、請求通知の期待値と照合する。デモは同梱した結果を選択肢に応じて表示し、ブラウザーから試験用の送信先へ接続しない。設定例や選択肢を変える場合は HTML と生成スクリプトも合わせて確認する。
 

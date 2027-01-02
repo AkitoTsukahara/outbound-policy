@@ -1,0 +1,37 @@
+<!doctype html>
+<!-- Generated from docs/user-guide/content.json by scripts/render-user-docs.cjs. Edit source, then regenerate. -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="適切な連携経路を選び、実送信前に信頼境界を確認します。">
+<title>機能別ガイド · Outbound Policy ドキュメント</title>
+<link rel="stylesheet" href="../../docs.css">
+<script defer src="../../docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">本文へ移動</a>
+<header class="top"><div class="top-inner"><a class="brand" href="../../../index.html?lang=ja">Outbound Policy</a><span class="version">v0.1.0</span><nav aria-label="プロジェクト"><a href="../index.html">ドキュメント</a><a href="https://github.com/AkitoTsukahara/outbound-policy">GitHub</a><a lang="en" hreflang="en" href="../../usage/index.html">English</a></nav></div></header>
+<div class="layout">
+<aside class="sidebar"><nav aria-label="ドキュメントナビゲーション">
+<div class="nav-title">はじめに</div><ul><li><a href="../index.html">インストール</a></li><li><a href="../quickstart/index.html">クイックスタート</a></li><li><a href="../configuration/index.html">設定</a></li></ul>
+<div class="nav-title">利用・リファレンス</div><ul><li><a href="index.html" aria-current="page">機能別ガイド</a></li><li><a href="../reference/index.html">リファレンス・トラブル対応</a></li></ul>
+<div class="nav-title">プロジェクト</div><ul><li><a href="https://github.com/AkitoTsukahara/outbound-policy/releases/tag/v0.1.0">配布物</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/SUPPORT.md">サポート</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/SECURITY.md">セキュリティ報告</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/PRIVACY.md">プライバシー</a></li></ul>
+</nav></aside>
+<main id="main"><div class="breadcrumb">ドキュメント / v0.1.0</div><h1>機能別ガイド</h1><p class="lead">適切な連携経路を選び、実送信前に信頼境界を確認します。</p>
+<section id="section-1"><h2>段階導入</h2>
+<ul><li>狭いルールをレビューし合成入力をオフラインで判定。</li><li>承認済みの直結HTTPS環境でdiscoveryの観測を記録。網羅性と候補を確認。</li><li>report_onlyで通常違反を把握。ガード拒否は引き続き遮断。</li><li>完全な期間比較とルールレビュー後にenforce、アプリ挙動と復旧手順を確認。</li></ul>
+<ul class="links"><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/inventory.md">インベントリ・期間比較</a></li></ul></section>
+<section id="section-2"><h2>Rust専用HTTPS</h2>
+<p>ソースpreflight例はDNS前にGETを拒否します。コンパイル済みポリシー・組織ガード・信頼できる再帰DNSを設定。proxy・透過捕捉は未対応です。execution.result と execution.audit を分離し、送達不明を自動再送しません。</p>
+<ul class="links"><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/crates/https/examples/preflight.rs">preflightソース例</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/rust.md">クライアントと制約</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/development/connection-guard.md">接続条件</a></li></ul></section>
+<section id="section-3"><h2>Node.js / PHP / Laravel Webhook</h2>
+<p>npmのオフライン判定は公開済み。固定宛先JSON Webhookは同版の送信用バイナリを別途ビルドします。PHPはproc_openと文書化されたWebhookクラス。Laravelでは管理者が固定した絶対パス（実行ファイル・プロファイル・設定）でサービス登録し、リクエスト入力から選ばせません。postJsonは送信を試みるため、まず合成遮断例を確認します。</p>
+<ul class="links"><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/integrations.md">導入・合成遮断例・送信結果</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/integrations/php/Webhook.php">PHPアダプター</a></li></ul></section>
+<section id="section-4"><h2>CLIとIDE</h2>
+<p>入力はvalidate/evaluate、保存済みイベントはaudit/inventory、比較可能期間はdiff、未承認候補はdraft。IDEは信頼済み同版CLIでJava候補を調べ、通信は捕捉しません。</p>
+<ul class="links"><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/cli.md">CLI</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/inventory.md">集計</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/intellij.md">IDE</a></li></ul></section>
+<nav class="pagination" aria-label="前後のページ"><a rel="prev" href="../configuration/index.html">前へ：設定</a><a rel="next" href="../reference/index.html">次へ：リファレンス・トラブル対応</a></nav></main>
+<aside class="toc"><nav aria-label="このページの内容"><div class="nav-title">このページの内容</div><ul><li><a href="#section-1">段階導入</a></li><li><a href="#section-2">Rust専用HTTPS</a></li><li><a href="#section-3">Node.js / PHP / Laravel Webhook</a></li><li><a href="#section-4">CLIとIDE</a></li></ul></nav></aside></div>
+<footer><a href="../../../index.html?lang=ja">Outbound Policy</a><span>MITライセンス</span><a href="https://github.com/AkitoTsukahara/outbound-policy/issues/new/choose">フィードバック</a></footer>
+</body></html>

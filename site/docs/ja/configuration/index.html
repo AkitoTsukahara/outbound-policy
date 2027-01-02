@@ -1,0 +1,50 @@
+<!doctype html>
+<!-- Generated from docs/user-guide/content.json by scripts/render-user-docs.cjs. Edit source, then regenerate. -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="通常ルールと接続ガードは別々の責任を持ちます。">
+<title>設定 · Outbound Policy ドキュメント</title>
+<link rel="stylesheet" href="../../docs.css">
+<script defer src="../../docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">本文へ移動</a>
+<header class="top"><div class="top-inner"><a class="brand" href="../../../index.html?lang=ja">Outbound Policy</a><span class="version">v0.1.0</span><nav aria-label="プロジェクト"><a href="../index.html">ドキュメント</a><a href="https://github.com/AkitoTsukahara/outbound-policy">GitHub</a><a lang="en" hreflang="en" href="../../configuration/index.html">English</a></nav></div></header>
+<div class="layout">
+<aside class="sidebar"><nav aria-label="ドキュメントナビゲーション">
+<div class="nav-title">はじめに</div><ul><li><a href="../index.html">インストール</a></li><li><a href="../quickstart/index.html">クイックスタート</a></li><li><a href="index.html" aria-current="page">設定</a></li></ul>
+<div class="nav-title">利用・リファレンス</div><ul><li><a href="../usage/index.html">機能別ガイド</a></li><li><a href="../reference/index.html">リファレンス・トラブル対応</a></li></ul>
+<div class="nav-title">プロジェクト</div><ul><li><a href="https://github.com/AkitoTsukahara/outbound-policy/releases/tag/v0.1.0">配布物</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/SUPPORT.md">サポート</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/SECURITY.md">セキュリティ報告</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/PRIVACY.md">プライバシー</a></li></ul>
+</nav></aside>
+<main id="main"><div class="breadcrumb">ドキュメント / v0.1.0</div><h1>設定</h1><p class="lead">通常ルールと接続ガードは別々の責任を持ちます。</p>
+<section id="section-1"><h2>ポリシーファイル</h2>
+<div class="code-block"><div class="code-head"><span>billing.json</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-json">{
+  &quot;schema_version&quot;: 1,
+  &quot;policy_version&quot;: &quot;billing-08&quot;,
+  &quot;mode&quot;: &quot;enforce&quot;,
+  &quot;rules&quot;: [
+    {
+      &quot;id&quot;: &quot;invoice-notification&quot;,
+      &quot;effect&quot;: &quot;allow&quot;,
+      &quot;client&quot;: &quot;billing&quot;,
+      &quot;origin&quot;: &quot;https://notify.example&quot;,
+      &quot;methods&quot;: [
+        &quot;POST&quot;
+      ],
+      &quot;path&quot;: &quot;/v1/invoices&quot;
+    }
+  ]
+}</code></pre></div>
+<div class="table-wrap" tabindex="0"><table><thead><tr><th scope="col">キー</th><th scope="col">意味</th></tr></thead><tbody><tr><th scope="row">schema_version</th><td>入力スキーマ（1）。</td></tr><tr><th scope="row">policy_version</th><td>レビューする版の識別子。</td></tr><tr><th scope="row">mode</th><td>discovery / report_only / enforce</td></tr><tr><th scope="row">rules.id / effect</th><td>一意なIDとallow/deny。</td></tr><tr><th scope="row">client</th><td>クライアントID。</td></tr><tr><th scope="row">origin</th><td>スキーム・ホスト・ポート。</td></tr><tr><th scope="row">methods</th><td>明示的なHTTPメソッド。</td></tr><tr><th scope="row">path</th><td>完全一致・末尾 / も区別。省略は全パス。</td></tr></tbody></table></div>
+<p>明示的拒否が優先、一致する許可なしは拒否。IP条件は完全な名前解決が必要。pending/invalidは許可ではありません。重複キー検出のため元のJSON文字列を渡します。</p>
+<ul class="links"><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/SPEC.md">全設定・判定契約</a></li></ul></section>
+<section id="section-2"><h2>動作モード</h2>
+<div class="table-wrap" tabindex="0"><table><thead><tr><th scope="col">モード</th><th scope="col">通常拒否・ガード許可の場合</th></tr></thead><tbody><tr><th scope="row">discovery</th><td>送信され得る。観測と記録。</td></tr><tr><th scope="row">report_only</th><td>送信され得る。違反を通知。</td></tr><tr><th scope="row">enforce</th><td>送信前に遮断。</td></tr></tbody></table></div>
+<p>未承認の内部宛先・不完全な名前解決は全モードで遮断。オフライン評価は送信しません。Discovery下書きは承認済みルールではありません。</p>
+<ul class="links"><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/THREAT_MODEL.md">脅威モデル</a></li></ul></section>
+<nav class="pagination" aria-label="前後のページ"><a rel="prev" href="../quickstart/index.html">前へ：クイックスタート</a><a rel="next" href="../usage/index.html">次へ：機能別ガイド</a></nav></main>
+<aside class="toc"><nav aria-label="このページの内容"><div class="nav-title">このページの内容</div><ul><li><a href="#section-1">ポリシーファイル</a></li><li><a href="#section-2">動作モード</a></li></ul></nav></aside></div>
+<footer><a href="../../../index.html?lang=ja">Outbound Policy</a><span>MITライセンス</span><a href="https://github.com/AkitoTsukahara/outbound-policy/issues/new/choose">フィードバック</a></footer>
+</body></html>

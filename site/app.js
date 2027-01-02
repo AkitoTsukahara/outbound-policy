@@ -1,5 +1,6 @@
 const $ = selector => document.querySelector(selector);
 const en = new URLSearchParams(location.search).get('lang') === 'en';
+for (const link of document.querySelectorAll('[data-docs-link]')) link.href = en ? './docs/' : './docs/ja/';
 const t = (ja, english) => en ? english : ja;
 if (en) {
   document.documentElement.lang = 'en';
