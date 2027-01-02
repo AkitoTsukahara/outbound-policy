@@ -5,7 +5,7 @@
 ## 掲載情報
 
 - ID は `dev.outboundpolicy.idea`、表示名は Outbound Policy。[登録ベンダー](https://plugins.jetbrains.com/vendor/AkitoTsukahara) は AkitoTsukahara。ベンダーサイトは他製品と共有する [GitHub プロフィール](https://github.com/AkitoTsukahara)。プラグインのホームページは [outbound-policy](https://github.com/AkitoTsukahara/outbound-policy) を指定する。[plugin.xml](../../integrations/intellij/src/main/resources/META-INF/plugin.xml) と署名前後の ZIP で照合する。提出直前に権限、連絡先の受信可否と名称・商標を再確認する。
-- 説明・変更履歴は plugin.xml、アイコンは [pluginIcon.svg](../../integrations/intellij/src/main/resources/META-INF/pluginIcon.svg)。[英語版の導入・プライバシー](../intellij.en.md)、[日本語ガイド](../intellij.md)、[MIT](../../LICENSE)、[一般窓口](https://github.com/AkitoTsukahara/outbound-policy/issues)、[非公開報告](../../SECURITY.md) を照合する。
+- 説明・変更履歴は plugin.xml、アイコンは [pluginIcon.svg](../../integrations/intellij/src/main/resources/META-INF/pluginIcon.svg)。[英語版の導入・プライバシー](../intellij.en.md)、[日本語ガイド](../intellij.md)、[MIT](../../LICENSE)、[一般窓口](https://github.com/AkitoTsukahara/outbound-policy/issues)、[セキュリティ報告](../../SECURITY.md)、[プライバシー方針](../../PRIVACY.md)、[サポート方針](../../SUPPORT.md) を照合する。報告の入口は Issues。審査中のZIPは変更せず、掲載情報が編集可能になった時点でリンクの反映を確認する。
 - [入力欄](../images/idea-inputs.png)と[結果](../images/idea-comparison.png)は架空データで実際のパネルを描画した参考画像。既存ディレクトリの絶対パスを Gradle の test に `-PpreviewDir` で渡すと再生成できる。GUI での導入後、IDE の全体像も分かる画像を採取し、個人情報や実データがないことを[掲載ガイドライン](https://plugins.jetbrains.com/docs/marketplace/jetbrains-marketplace-approval-guidelines.html)に沿って確認する。
 
 ## 同じコミットで検証する

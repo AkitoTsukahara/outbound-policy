@@ -95,4 +95,8 @@ fn main() -> Result<(), ConfigError> {
 
 専用 Rust クライアントは `enforce` で通常ルール違反を送信前に遮断します。`discovery` と `report_only` では接続ガードを通過した違反リクエストも送信されます。未承認の内部宛先や不完全な名前解決は全モードで遮断します。対応範囲は [HTTPS 直結・HTTP/1.1](docs/rust.md#対応範囲とコスト) です。
 
-[仕様](SPEC.md) · [保護範囲と制限](THREAT_MODEL.md) · [不具合報告](https://github.com/AkitoTsukahara/outbound-policy/issues) · [脆弱性の非公開報告](SECURITY.md) · [MIT ライセンス](LICENSE)
+[仕様](SPEC.md) · [保護範囲と制限](THREAT_MODEL.md) · [不具合報告](https://github.com/AkitoTsukahara/outbound-policy/issues) · [セキュリティ報告](SECURITY.md) · [MIT ライセンス](LICENSE)
+
+## プライバシー・セキュリティ・サポート
+
+[プライバシー方針](PRIVACY.md) · [セキュリティ報告](SECURITY.md) · [サポート方針](SUPPORT.md) · [コントリビューション](CONTRIBUTING.md) · [行動規範](CODE_OF_CONDUCT.md)

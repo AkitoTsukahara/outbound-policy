@@ -1,0 +1,39 @@
+name: Security concern / セキュリティ上の懸念
+description: Public entry point for a safe security report. 公開可能な概要のみ記入してください。
+title: "[Security] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is **public**. Do not post exploit steps, undisclosed vulnerability details, secrets, real inputs, or identifiable information.
+        このIssueは**公開**されます。悪用手順、未公表の脆弱性の詳細、秘密情報、実データ、個人を特定する情報を記載しないでください。
+        See [SECURITY.md](https://github.com/AkitoTsukahara/outbound-policy/blob/main/SECURITY.md).
+  - type: input
+    id: environment
+    attributes:
+      label: Affected component, version and environment / 対象・版・環境
+      description: Only details safe to publish. 公開してよい情報のみ記入してください。
+  - type: textarea
+    id: summary
+    attributes:
+      label: Safe summary / 公開可能な概要
+      description: Use a general description or request a private channel without posting sensitive details. 概要または非公開連絡の希望だけを記入してください。
+    validations:
+      required: true
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Public reporting / 公開報告の確認
+      options:
+        - label: I have not included sensitive data, exploit steps, or undisclosed vulnerability details. / 機密情報・悪用手順・未公表の脆弱性の詳細を記載していません。
+          required: true
+  - type: dropdown
+    id: followup
+    attributes:
+      label: Is private follow-up needed? / 非公開の追加連絡は必要ですか？
+      options:
+        - "Yes / はい"
+        - "No / いいえ"
+        - "Not sure / 不明"
+    validations:
+      required: true

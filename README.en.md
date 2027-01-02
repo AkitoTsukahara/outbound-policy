@@ -69,4 +69,8 @@ Only requests routed through the dedicated client are controlled. Other HTTP lib
 
 The native sender uses direct HTTPS over HTTP/1.1 and requires a trusted recursive DNS resolver. It does not follow redirects or retry automatically. Environments that require a proxy are unsupported. Review the [threat model](THREAT_MODEL.md) and [connection requirements](docs/development/connection-guard.md) before deploying.
 
-[CLI reference](docs/cli.md) · [Report a vulnerability privately](SECURITY.md) · [MIT license](LICENSE)
+[CLI reference](docs/cli.md) · [Security reporting](SECURITY.md) · [MIT license](LICENSE)
+
+## Privacy, security and support
+
+[Privacy and data handling](PRIVACY.md) · [Security reporting](SECURITY.md) · [Support](SUPPORT.md) · [Contributing](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md)

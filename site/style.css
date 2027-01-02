@@ -65,6 +65,7 @@ article{border:1px solid var(--line);padding:24px}
 article code{color:var(--green);font-weight:700}
 h3{font-size:21px;margin:9px 0}
 article p{font-size:15px}
+footer .wrap{flex-wrap:wrap;padding:16px 0;gap:18px}
 footer strong{font-family:var(--mono);margin-right:auto}
 @media(max-width:1020px){
  .jump{display:none}

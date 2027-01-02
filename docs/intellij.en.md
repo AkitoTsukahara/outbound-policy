@@ -37,4 +37,6 @@ In trusted projects the plugin sends policy text, URL literals (possibly includi
 
 Untrusted projects have no policy or Java inspections or report review. Fixed completion suggestions and the bundled self-check do not send project data to the CLI.
 
-[MIT license](../LICENSE) · [Support](https://github.com/AkitoTsukahara/outbound-policy/issues) · [Private security reports](../SECURITY.md). Keep real URLs, policies and reports out of issue submissions.
+[MIT license](../LICENSE) · [Support](https://github.com/AkitoTsukahara/outbound-policy/issues) · [Security reporting](../SECURITY.md). Keep real URLs, policies and reports out of issue submissions.
+
+[Privacy and data handling](../PRIVACY.md) · [Support policy](../SUPPORT.md)
