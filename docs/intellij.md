@@ -96,4 +96,6 @@ JDK を設定すると、最初の URL に `ALLOW candidate · explicit_allow ·
 
 - 信頼したプロジェクトで、検査する設定の本文、対象の Java リテラルから取り出した URL、または選択したレポートの入力を、指定したローカル CLI の標準入力に渡します。URL にはクエリなどの機密情報が含まれる場合があります。信頼できる実行ファイルだけを指定してください。
 - プラグインは検査用の入力や結果を独自に保存せず、外部サービスに送信しません。IDE 自体の保存・履歴・同期設定は別途確認してください。信頼していないプロジェクトでは設定と Java の検査、レポート閲覧を行いません。固定語の補完と、同梱した例だけで動く自己診断はプロジェクトの内容を CLI に渡しません。
-- [MIT ライセンス](../LICENSE) で提供します。一般の質問は [Issues](https://github.com/AkitoTsukahara/outbound-policy/issues)、脆弱性は [非公開の報告手順](../SECURITY.md) を利用してください。実際の設定や診断データを添付しないでください。
+- [MIT ライセンス](../LICENSE) で提供します。一般の質問は [Issues](https://github.com/AkitoTsukahara/outbound-policy/issues)、脆弱性の疑いは [セキュリティ報告手順](../SECURITY.md) に従って Issue から公開可能な概要のみで連絡してください。実際の設定や診断データを添付しないでください。
+
+[プライバシー方針](../PRIVACY.md) · [サポート方針](../SUPPORT.md)

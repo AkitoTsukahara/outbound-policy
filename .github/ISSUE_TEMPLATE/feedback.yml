@@ -1,0 +1,25 @@
+name: Feedback / 不具合・改善提案
+description: Report a problem, ask a question, or suggest an improvement. 不具合・質問・改善提案はこちら。
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Use synthetic data only. For security concerns, choose the Security concern form. Do not attach real inputs or secrets.
+        Issueは公開されます。架空のデータを使ってください。脆弱性の疑いはセキュリティ報告フォームへ。実データや秘密情報は添付しないでください。
+  - type: input
+    id: environment
+    attributes:
+      label: Component, version and environment / 対象・版・環境
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Question, observed behavior or proposal / 質問・現象・提案
+      description: Include only minimal synthetic steps. 合成データによる最小の再現例を使用してください。
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result / 期待した結果
