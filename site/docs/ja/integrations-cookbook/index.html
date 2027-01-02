@@ -1,0 +1,69 @@
+<!doctype html>
+<!-- Generated from docs/user-guide/content.json by scripts/render-user-docs.cjs. Edit source, then regenerate. -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="オフライン判定と明示的な固定宛先送信を選び、結果を自動再送せず扱います。">
+<title>Rust / Node.js / Laravel連携 実践ガイド · Outbound Policy ドキュメント</title>
+<link rel="stylesheet" href="../../docs.css">
+<script defer src="../../docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">本文へ移動</a>
+<header class="top"><div class="top-inner"><a class="brand" href="../../../index.html?lang=ja">Outbound Policy</a><span class="version">v0.1.0</span><nav aria-label="プロジェクト"><a href="../index.html">ドキュメント</a><a href="https://github.com/AkitoTsukahara/outbound-policy">GitHub</a><a lang="en" hreflang="en" href="../../integrations-cookbook/index.html">English</a></nav></div></header>
+<div class="layout">
+<aside class="sidebar"><nav aria-label="ドキュメントナビゲーション">
+<div class="nav-title">はじめに</div><ul><li><a href="../index.html">インストール</a></li><li><a href="../quickstart/index.html">クイックスタート</a></li><li><a href="../configuration/index.html">設定</a></li></ul>
+<div class="nav-title">利用・リファレンス</div><ul><li><a href="../usage/index.html">機能別ガイド</a></li><li><a href="../policy-reference/index.html">ポリシー・理由コードリファレンス</a></li><li><a href="../rollout-inventory/index.html">段階導入・通信棚卸し 実践ガイド</a></li><li><a href="index.html" aria-current="page">Rust / Node.js / Laravel連携 実践ガイド</a></li><li><a href="../cli-ide/index.html">CLI・IDE操作リファレンス</a></li><li><a href="../reference/index.html">リファレンス・トラブル対応</a></li></ul>
+<div class="nav-title">プロジェクト</div><ul><li><a href="https://github.com/AkitoTsukahara/outbound-policy/releases/tag/v0.1.0">配布物</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/SUPPORT.md">サポート</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/SECURITY.md">セキュリティ報告</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/PRIVACY.md">プライバシー</a></li></ul>
+</nav></aside>
+<main id="main"><div class="breadcrumb">ドキュメント / v0.1.0</div><h1>Rust / Node.js / Laravel連携 実践ガイド</h1><p class="lead">オフライン判定と明示的な固定宛先送信を選び、結果を自動再送せず扱います。</p>
+<section id="choose"><h2>利用境界を選ぶ</h2>
+<div class="table-wrap" tabindex="0"><table><thead><tr><th scope="col">インターフェース</th><th scope="col">動作</th><th scope="col">対象外</th></tr></thead><tbody><tr><th scope="row">Rust core / Node.js Wasm</th><td>純粋なローカル判定</td><td>DNS / peer / TLS / HTTP</td></tr><tr><th scope="row">Rust HTTPS</th><td>専用直結HTTPS HTTP/1.1</td><td>proxy・接続共有・自動追従／再送</td></tr><tr><th scope="row">Node.js / PHP webhook</th><td>同版別置き送信機・固定宛先JSON POST</td><td>既存HTTPクライアント・任意宛先・認証ヘッダー</td></tr><tr><th scope="row">IDE</th><td>ローカルCLIによる検査・閲覧</td><td>実行時遮断</td></tr></tbody></table></div>
+<p>対応HTTPS経路・信頼DNS・保護ホスト／CIDR・組織承認を確認。proxy必須環境や非対応プロトコルは専用直結クライアント利用不可。既存Laravel HTTP Client・fetch・reqwest・Guzzle・SDK通信は捕捉しません。</p></section>
+<section id="sender"><h2>同版送信バイナリの準備</h2>
+<div class="code-block"><div class="code-head"><span>Terminal (trusted matching source)</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-sh">cargo build --release --locked -p outbound-policy-webhook
+target/release/outbound-policy-webhook --version</code></pre></div>
+<div class="code-block"><div class="code-head"><span>期待する版出力</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-json">{&quot;core&quot;:&quot;0.1.0&quot;,&quot;protocol_version&quot;:1,&quot;version&quot;:&quot;0.1.0&quot;}</code></pre></div>
+<p>npmにバイナリは含まれない。PHP 8以上Unixでproc_openが必要。repoのWebhook.phpをアプリに置き、管理者管理の絶対パスを使用。送信前に実行ファイル・wrapper/core版・protocolを照合。版は発行者証明ではない。</p></section>
+<section id="blocked"><h2>合成の遮断例（事前確認専用）</h2>
+<p>公式ループバック入力には内部例外がなくaddress_forbiddenでHTTP前遮断が期待。文書化された承認済み隔離検証環境でのみ実行し、postJsonは送信を試みるので実サービスへ向けない。入力・環境が異なるなら中止。</p>
+<div class="code-block"><div class="code-head"><span>check.mjs</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-js">import { postJson } from &#39;@akito_tsukahara/outbound-policy/webhook&#39;;
+const root = &#39;/path/to/outbound-policy&#39;;
+const result = await postJson({
+  binary: root + &#39;/target/release/outbound-policy-webhook&#39;,
+  profile: root + &#39;/fixtures/webhook.json&#39;,
+  policy: root + &#39;/fixtures/webhook-policy.json&#39;
+}, { invoice: 42 });
+console.log(result.error);</code></pre></div>
+<div class="code-block"><div class="code-head"><span>check.php</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-php">&lt;?php
+$root = &#39;/path/to/outbound-policy&#39;;
+require $root . &#39;/integrations/php/Webhook.php&#39;;
+$hook = new OutboundPolicy\Webhook(
+    $root . &#39;/target/release/outbound-policy-webhook&#39;,
+    $root . &#39;/fixtures/webhook.json&#39;,
+    $root . &#39;/fixtures/webhook-policy.json&#39;
+);
+$result = $hook-&gt;postJson([&#39;invoice&#39; =&gt; 42]);
+echo $result[&#39;error&#39;];</code></pre></div>
+<div class="code-block"><div class="code-head"><span>期待する入力結果</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-text">address_forbidden</code></pre></div>
+<ul class="links"><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/fixtures/webhook.json">webhook.json</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/fixtures/webhook-policy.json">webhook-policy.json</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/research/verification.md">隔離試験条件</a></li></ul></section>
+<section id="laravel"><h2>Laravelサービス登録（構成例）</h2>
+<p>信頼済みWebhook.phpを配置しautoload設定後、AppServiceProvider::registerでサービス登録。config/outbound.phpに設定キーを自分で定義し、管理者管理の絶対パスを使いリクエスト入力で選ばせない。この断片はwrapperを構築するだけで送信せず、Laravel実機検証は未実施。</p>
+<div class="code-block"><div class="code-head"><span>AppServiceProvider.php — register()</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-php">$this-&gt;app-&gt;singleton(\OutboundPolicy\Webhook::class, function () {
+    return new \OutboundPolicy\Webhook(
+        config(&#39;outbound.binary&#39;),
+        config(&#39;outbound.profile&#39;),
+        config(&#39;outbound.policy&#39;)
+    );
+});</code></pre></div>
+<p>設定・実行ファイルを承認済みデプロイ変更に限定し、デプロイ時に版・protocolを確認。サービスは審査済み固定宛先だけに利用。利用者入力からURL・バイナリ・設定パスを決めず、任意HTTPの透過置換にしない。</p></section>
+<section id="result"><h2>Allowだけでなく送信結果を扱う</h2>
+<div class="table-wrap" tabindex="0"><table><thead><tr><th scope="col">status / error</th><th scope="col">意味</th><th scope="col">扱い</th></tr></thead><tbody><tr><th scope="row">HTTP 100–599 / null</th><td>HTTP応答あり（3xx/5xx含む）</td><td>業務上の成功を確認・自動再送なし</td></tr><tr><th scope="row">null / known pre-send error</th><td>未送信確定</td><td>設定・拒否・ガード理由確認</td></tr><tr><th scope="row">null / delivery_unknown</th><td>送達不明</td><td>自動再送せず調査</td></tr><tr><th scope="row">audit_failed</th><td>記録失敗であり送信失敗ではない</td><td>通信結果を分離して維持・再送しない</td></tr></tbody></table></div>
+<p>未知protocol／版・出力破損・タイムアウトは、送信済みでもdelivery_unknownになり得る。PHPは同期で、送信開始後に取消できると仮定しない。Rust HTTPSのexecution.resultとexecution.auditは独立。生URL・本文・ヘッダー・設定・例外文字列を診断に出さない。</p>
+<ul class="links"><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/integrations.md">アダプター契約</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/rust.md">Rust初期化・送信制約</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/development/connection-guard.md">接続ガード条件</a></li></ul></section>
+<nav class="pagination" aria-label="前後のページ"><a rel="prev" href="../rollout-inventory/index.html">前へ：段階導入・通信棚卸し 実践ガイド</a><a rel="next" href="../cli-ide/index.html">次へ：CLI・IDE操作リファレンス</a></nav></main>
+<aside class="toc"><nav aria-label="このページの内容"><div class="nav-title">このページの内容</div><ul><li><a href="#choose">利用境界を選ぶ</a></li><li><a href="#sender">同版送信バイナリの準備</a></li><li><a href="#blocked">合成の遮断例（事前確認専用）</a></li><li><a href="#laravel">Laravelサービス登録（構成例）</a></li><li><a href="#result">Allowだけでなく送信結果を扱う</a></li></ul></nav></aside></div>
+<footer><a href="../../../index.html?lang=ja">Outbound Policy</a><span>MITライセンス</span><a href="https://github.com/AkitoTsukahara/outbound-policy/issues/new/choose">フィードバック</a></footer>
+</body></html>

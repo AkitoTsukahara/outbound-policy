@@ -1,0 +1,48 @@
+<!doctype html>
+<!-- Generated from docs/user-guide/content.json by scripts/render-user-docs.cjs. Edit source, then regenerate. -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="観測から制御・レビュー可能な記録へ進み、観測範囲外を検査済みにしません。">
+<title>段階導入・通信棚卸し 実践ガイド · Outbound Policy ドキュメント</title>
+<link rel="stylesheet" href="../../docs.css">
+<script defer src="../../docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">本文へ移動</a>
+<header class="top"><div class="top-inner"><a class="brand" href="../../../index.html?lang=ja">Outbound Policy</a><span class="version">v0.1.0</span><nav aria-label="プロジェクト"><a href="../index.html">ドキュメント</a><a href="https://github.com/AkitoTsukahara/outbound-policy">GitHub</a><a lang="en" hreflang="en" href="../../rollout-inventory/index.html">English</a></nav></div></header>
+<div class="layout">
+<aside class="sidebar"><nav aria-label="ドキュメントナビゲーション">
+<div class="nav-title">はじめに</div><ul><li><a href="../index.html">インストール</a></li><li><a href="../quickstart/index.html">クイックスタート</a></li><li><a href="../configuration/index.html">設定</a></li></ul>
+<div class="nav-title">利用・リファレンス</div><ul><li><a href="../usage/index.html">機能別ガイド</a></li><li><a href="../policy-reference/index.html">ポリシー・理由コードリファレンス</a></li><li><a href="index.html" aria-current="page">段階導入・通信棚卸し 実践ガイド</a></li><li><a href="../integrations-cookbook/index.html">Rust / Node.js / Laravel連携 実践ガイド</a></li><li><a href="../cli-ide/index.html">CLI・IDE操作リファレンス</a></li><li><a href="../reference/index.html">リファレンス・トラブル対応</a></li></ul>
+<div class="nav-title">プロジェクト</div><ul><li><a href="https://github.com/AkitoTsukahara/outbound-policy/releases/tag/v0.1.0">配布物</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/SUPPORT.md">サポート</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/SECURITY.md">セキュリティ報告</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/PRIVACY.md">プライバシー</a></li></ul>
+</nav></aside>
+<main id="main"><div class="breadcrumb">ドキュメント / v0.1.0</div><h1>段階導入・通信棚卸し 実践ガイド</h1><p class="lead">観測から制御・レビュー可能な記録へ進み、観測範囲外を検査済みにしません。</p>
+<section id="modes"><h2>Discovery → Report-only → Enforce</h2>
+<div class="table-wrap" tabindex="0"><table><thead><tr><th scope="col">通常判定／ガード</th><th scope="col">Discovery</th><th scope="col">Report-only</th><th scope="col">Enforce</th></tr></thead><tbody><tr><th scope="row">allow / pass</th><td>送信・記録</td><td>送信・記録</td><td>送信・記録</td></tr><tr><th scope="row">deny/no_match / pass</th><td>送信・記録</td><td>送信・違反通知</td><td>遮断・違反通知</td></tr><tr><th scope="row">任意／遮断・不完全</th><td>未送信</td><td>未送信</td><td>未送信</td></tr><tr><th scope="row">不正／評価不能</th><td>未送信</td><td>未送信</td><td>未送信</td></tr></tbody></table></div>
+<p>送信は専用実行時アダプターだけ。Enforceの確定拒否はDNS前終了でguard not_run。Discovery・Report-onlyはガード通過時に通常未許可でも送信するため強制・SSRF防御保証ではない。モード変更で通常判定は変わらない。</p></section>
+<section id="preflight"><h2>未送信の事前検査</h2>
+<div class="code-block"><div class="code-head"><span>Terminal (matching source checkout)</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-sh">cargo run --locked -p outbound-policy-https --example preflight
+cargo run --locked -p outbound-policy-guard --example diagnostics</code></pre></div>
+<p>preflightは合成GETをDNS前に拒否（no_match・not_run・not_sent）。guardサンプルは合成内部IPで通常allow・address_forbidden・not_sent。同版ソースと必要な場合の承認済み直結条件が必要。実通信の試験は不要、入力を実サービスに変更しない。</p>
+<ul class="links"><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/crates/https/examples/preflight.rs">未送信例ソース</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/crates/guard/examples/diagnostics.rs">ガード診断例</a></li></ul></section>
+<section id="review-steps"><h2>移行ごとの確認・承認</h2>
+<ul><li>保護対象と対象外クライアントを洗い出し、実行時導入前に承認済み経路・DNSを審査。</li><li>検証環境で正常処理・月末バッチ・異常経路を観測しマスク済みイベントのみ保管。</li><li>Discovery下書きは実送信済み・公開先・no_match・既知メソッドだけ。自動承認やパス／IP範囲の推測はしない。</li><li>Report-onlyで逸脱を確認し、未分類違反・不完全収集・ガード拒否未解決のまま進めない。審査済みpolicy_versionと切戻し版を記録。</li><li>審査後Enforce。切戻しは審査済み旧版を使い接続ガードを維持。未観測は不要とは限らない。</li></ul></section>
+<section id="cli-inventory"><h2>2期間のローカル集計・比較</h2>
+<div class="code-block"><div class="code-head"><span>Terminal (matching source checkout)</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-sh">cargo build --locked -p outbound-policy-cli
+op=./target/debug/outbound-policy
+d=fixtures/inventory
+&quot;$op&quot; audit &quot;$d/policy-1.json&quot; &quot;$d/scope-1.json&quot; &quot;$d/events-1.jsonl&quot;
+&quot;$op&quot; inventory &quot;$d/policy-1.json&quot; &quot;$d/scope-1.json&quot; &quot;$d/events-1.jsonl&quot;
+&quot;$op&quot; --json diff &quot;$d/policy-1.json&quot; &quot;$d/scope-1.json&quot; &quot;$d/events-1.jsonl&quot; &quot;$d/policy-2.json&quot; &quot;$d/scope-2.json&quot; &quot;$d/events-2.jsonl&quot;
+&quot;$op&quot; --json draft &quot;$d/policy-2.json&quot; &quot;$d/scope-2.json&quot; &quot;$d/events-2.jsonl&quot;</code></pre></div>
+<p>各コマンドを独立に実行し終了コードを確認。付属比較例の期待：new.exampleが新規、old.exampleは未観測、notify.exampleは通常判定変更。draftはDiscovery専用、approved=false・path_review_required=trueは設定ではない。監査の拒否数と遮断数は重複し得る。TCP失敗は別件数。</p></section>
+<section id="comparability"><h2>比較可能な観測根拠・別名</h2>
+<p>環境・業務・クライアント・期間長・収集率・モード・公開表示Origin・別名識別子を揃える。欠損・読込拒否を記録し不完全記録は比較不可。同率標本・重複／逆順は他条件が揃えば探索差分のみ。新規／継続違反の分類は双方100%かつ前後が重ならない期間。未観測を消失と断定しない。</p>
+<p>連番別名はローカルだけでプロセス間識別不可。比較用は保護した32バイト鍵・同じalias_scopeを使用、鍵はrepoや記録から分離。承認した公開Originのみ平文表示で、表示承認は通信許可ではない。診断にパス・query・本文・ヘッダーなし。下書きから復元しない。</p>
+<ul class="links"><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/inventory.md">集計・移行契約</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/cli.md">CLIコマンド・終了コード</a></li></ul></section>
+<nav class="pagination" aria-label="前後のページ"><a rel="prev" href="../policy-reference/index.html">前へ：ポリシー・理由コードリファレンス</a><a rel="next" href="../integrations-cookbook/index.html">次へ：Rust / Node.js / Laravel連携 実践ガイド</a></nav></main>
+<aside class="toc"><nav aria-label="このページの内容"><div class="nav-title">このページの内容</div><ul><li><a href="#modes">Discovery → Report-only → Enforce</a></li><li><a href="#preflight">未送信の事前検査</a></li><li><a href="#review-steps">移行ごとの確認・承認</a></li><li><a href="#cli-inventory">2期間のローカル集計・比較</a></li><li><a href="#comparability">比較可能な観測根拠・別名</a></li></ul></nav></aside></div>
+<footer><a href="../../../index.html?lang=ja">Outbound Policy</a><span>MITライセンス</span><a href="https://github.com/AkitoTsukahara/outbound-policy/issues/new/choose">フィードバック</a></footer>
+</body></html>
