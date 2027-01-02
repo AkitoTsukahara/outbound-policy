@@ -491,6 +491,759 @@
                 ]
               }
             ]
+          },
+          {
+            "id": "detailed-guides",
+            "title": "Detailed guides",
+            "blocks": [
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "../policy-reference/index.html",
+                    "Policy and reason-code reference"
+                  ],
+                  [
+                    "../rollout-inventory/index.html",
+                    "Staged rollout and inventory cookbook"
+                  ],
+                  [
+                    "../integrations-cookbook/index.html",
+                    "Rust / Node.js / Laravel integrations"
+                  ],
+                  [
+                    "../cli-ide/index.html",
+                    "CLI and IDE operation reference"
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "policy-reference",
+        "title": "Policy and reason-code reference",
+        "lead": "Define exact allowed outbound destinations, understand ordinary rule precedence and validate synthetic observations without sending anything.",
+        "sections": [
+          {
+            "id": "fields",
+            "title": "All configuration fields",
+            "blocks": [
+              {
+                "type": "table",
+                "head": [
+                  "Key",
+                  "Required",
+                  "Semantics"
+                ],
+                "rows": [
+                  [
+                    "schema_version",
+                    "Yes / 1",
+                    "Contract version; unknown versions rejected."
+                  ],
+                  [
+                    "policy_version",
+                    "Yes",
+                    "Operator-assigned applied revision, not package version; ASCII letters/digits/._- 1–64."
+                  ],
+                  [
+                    "mode",
+                    "Yes",
+                    "discovery / report_only / enforce; no automatic fallback."
+                  ],
+                  [
+                    "rules",
+                    "Yes",
+                    "List of ordinary rules. Empty set does not grant any request."
+                  ],
+                  [
+                    "id",
+                    "Yes / per rule",
+                    "Stable unique identifier; same syntax as revision. Do not reuse for unrelated purposes."
+                  ],
+                  [
+                    "effect",
+                    "Yes",
+                    "allow or deny; explicit deny wins."
+                  ],
+                  [
+                    "client",
+                    "Yes",
+                    "Exact client ID; same ID syntax. Must be bound by trusted application code."
+                  ],
+                  [
+                    "origin",
+                    "Yes",
+                    "scheme://host[:port], normalized scheme/host/effective port; no path, query, fragment or wildcards; HTTP matches offline but not dedicated HTTPS transport."
+                  ],
+                  [
+                    "methods",
+                    "Yes",
+                    "Nonempty exact method tokens; case sensitive, GET does not include HEAD."
+                  ],
+                  [
+                    "path",
+                    "Optional",
+                    "Exact ASCII path (percent-encode non-ASCII); omitted means all paths; trailing slash differs. Query excluded from matching. Reject ambiguous encodings; not an authorization boundary."
+                  ],
+                  [
+                    "ips",
+                    "Optional",
+                    "Nonempty IP/CIDR array when specified; CIDRs must be network addresses. IPv4-mapped IPv6 canonicalized for IP conditions, not origin equality. Never combine candidates across allow rules."
+                  ]
+                ]
+              },
+              {
+                "type": "p",
+                "text": "Unknown/duplicate keys, invalid schema, duplicate IDs, null optional fields and contradictory/invalid conditions are rejected at initialization. Conditions within each rule are AND; members of a set are OR. Input order never changes priority. Same-effect matching IDs are sorted. No matches means deny."
+              }
+            ]
+          },
+          {
+            "id": "matrix",
+            "title": "Reproduce exact matching and IP precedence",
+            "blocks": [
+              {
+                "type": "p",
+                "text": "Save both files in a throwaway directory while using the matching-source CLI. Reserved example domains and documentation IPs are fixed observations only. CLI does not resolve or contact them."
+              },
+              {
+                "type": "code",
+                "label": "matrix-policy.json",
+                "lang": "json",
+                "code": "{\n  \"schema_version\": 1,\n  \"policy_version\": \"billing-09\",\n  \"mode\": \"enforce\",\n  \"rules\": [\n    {\n      \"id\": \"notify-post\",\n      \"effect\": \"allow\",\n      \"client\": \"billing\",\n      \"origin\": \"https://notify.example\",\n      \"methods\": [\n        \"POST\"\n      ],\n      \"path\": \"/v1/invoices\",\n      \"ips\": [\n        \"192.0.2.0/24\"\n      ]\n    },\n    {\n      \"id\": \"notify-deny\",\n      \"effect\": \"deny\",\n      \"client\": \"billing\",\n      \"origin\": \"https://notify.example\",\n      \"methods\": [\n        \"POST\"\n      ],\n      \"path\": \"/v1/invoices\",\n      \"ips\": [\n        \"192.0.2.8\"\n      ]\n    }\n  ]\n}"
+              },
+              {
+                "type": "code",
+                "label": "matrix-observations.jsonl",
+                "lang": "json",
+                "code": "{\"client\":\"billing\",\"method\":\"POST\",\"raw_url\":\"https://notify.example/v1/invoices\",\"resolution\":{\"complete\":[\"192.0.2.1\"]}}\n{\"client\":\"billing\",\"method\":\"POST\",\"raw_url\":\"https://notify.example/v1/invoices\",\"resolution\":{\"complete\":[\"192.0.2.1\",\"192.0.2.8\"]}}\n{\"client\":\"billing\",\"method\":\"POST\",\"raw_url\":\"https://notify.example/v1/invoices\",\"resolution\":{\"complete\":[\"192.0.2.1\",\"198.51.100.1\"]}}\n{\"client\":\"billing\",\"method\":\"POST\",\"raw_url\":\"https://notify.example/v1/invoices\"}\n{\"client\":\"billing\",\"method\":\"POST\",\"raw_url\":\"https://notify.example/v1/invoices\",\"resolution\":\"incomplete\"}\n{\"client\":\"billing\",\"method\":\"GET\",\"raw_url\":\"https://notify.example/v1/invoices\",\"resolution\":{\"complete\":[\"192.0.2.1\"]}}\n{\"client\":\"billing\",\"method\":\"POST\",\"raw_url\":\"https://notify.example:444/v1/invoices\",\"resolution\":{\"complete\":[\"192.0.2.1\"]}}\n{\"client\":\"billing\",\"method\":\"POST\",\"raw_url\":\"https://notify.example/v1/invoices/\",\"resolution\":{\"complete\":[\"192.0.2.1\"]}}\n{\"client\":\"billing\",\"method\":\"POST\",\"raw_url\":\"https://notify.example/v1/invoices?demo=1\",\"resolution\":{\"complete\":[\"192.0.2.1\"]}}\n{\"client\":\"billing\",\"method\":\"POST\",\"raw_url\":\"https://notify.example/v1/invoices#fragment\",\"resolution\":{\"complete\":[\"192.0.2.1\"]}}"
+              },
+              {
+                "type": "code",
+                "label": "Terminal",
+                "lang": "sh",
+                "code": "outbound-policy validate matrix-policy.json\noutbound-policy --json evaluate matrix-policy.json matrix-observations.jsonl"
+              },
+              {
+                "type": "table",
+                "head": [
+                  "Line",
+                  "Verdict",
+                  "Reason",
+                  "Rule ID"
+                ],
+                "rows": [
+                  [
+                    "1",
+                    "allow",
+                    "explicit_allow",
+                    "notify-post"
+                  ],
+                  [
+                    "2",
+                    "deny",
+                    "explicit_deny",
+                    "notify-deny"
+                  ],
+                  [
+                    "3",
+                    "deny",
+                    "no_match",
+                    "—"
+                  ],
+                  [
+                    "4",
+                    "pending",
+                    "needs_resolution",
+                    "—"
+                  ],
+                  [
+                    "5",
+                    "invalid",
+                    "dns_incomplete",
+                    "—"
+                  ],
+                  [
+                    "6",
+                    "deny",
+                    "no_match",
+                    "—"
+                  ],
+                  [
+                    "7",
+                    "deny",
+                    "no_match",
+                    "—"
+                  ],
+                  [
+                    "8",
+                    "deny",
+                    "no_match",
+                    "—"
+                  ],
+                  [
+                    "9",
+                    "allow",
+                    "explicit_allow",
+                    "notify-post"
+                  ],
+                  [
+                    "10",
+                    "invalid",
+                    "invalid_url",
+                    "—"
+                  ]
+                ]
+              },
+              {
+                "type": "p",
+                "text": "Expected evaluate exit 4 because pending/invalid takes precedence over denied requests (exit 1). Line 2 is explicit deny although an allow covers both addresses; line 3 fails all-address coverage; line 9 query is not matched. No actual communication or guard decision is implied."
+              }
+            ]
+          },
+          {
+            "id": "reason-codes",
+            "title": "All ordinary decision reasons",
+            "blocks": [
+              {
+                "type": "table",
+                "head": [
+                  "Verdict",
+                  "Reason",
+                  "Meaning"
+                ],
+                "rows": [
+                  [
+                    "allow",
+                    "explicit_allow",
+                    "At least one rule matches; no matching/potential decisive deny and no unresolved requirement."
+                  ],
+                  [
+                    "deny",
+                    "explicit_deny",
+                    "A deny rule matches; return matching deny IDs."
+                  ],
+                  [
+                    "deny",
+                    "no_match",
+                    "No ordinary allow can apply (including deny-only unresolved possibilities)."
+                  ],
+                  [
+                    "pending",
+                    "needs_resolution",
+                    "IP conditions can change result; no complete resolution supplied."
+                  ],
+                  [
+                    "invalid",
+                    "invalid_url",
+                    "URL fails parsing or supported input requirements."
+                  ],
+                  [
+                    "invalid",
+                    "invalid_request",
+                    "Client ID or method token invalid."
+                  ],
+                  [
+                    "invalid",
+                    "parser_mismatch",
+                    "Adapter interpretation differs or literal-IP observation is inconsistent."
+                  ],
+                  [
+                    "invalid",
+                    "dns_incomplete",
+                    "Resolution incomplete or empty candidate set for hostname."
+                  ]
+                ]
+              },
+              {
+                "type": "p",
+                "text": "Only these eight reasons belong to Decision.reason; connection, delivery and audit reasons are separate. Pending/invalid must never be translated to allow. Rule validation failures use ConfigError rather than inventing a Decision."
+              }
+            ]
+          },
+          {
+            "id": "boundary",
+            "title": "Resolution and transport boundary",
+            "blocks": [
+              {
+                "type": "p",
+                "text": "Omitted resolution means not_run; complete requires every terminal IP; incomplete/empty is invalid. IP literal requires no DNS and mismatched observation is parser_mismatch. evaluate_with_url compares adapter and original URL interpretation but does not verify Host, peer or TLS. Keep raw URLs and policies out of reports and logs."
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/SPEC.md",
+                    "Policy contract"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/THREAT_MODEL.md",
+                    "Threat model and supported connections"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/crates/core/tests/contracts.rs",
+                    "Schema/decision contract tests"
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "rollout-inventory",
+        "title": "Staged rollout and inventory cookbook",
+        "lead": "From observe-only deployment to controlled requests and reviewable local records, without pretending that observations cover every workload.",
+        "sections": [
+          {
+            "id": "modes",
+            "title": "Discovery → Report-only → Enforce",
+            "blocks": [
+              {
+                "type": "table",
+                "head": [
+                  "Ordinary decision / guard",
+                  "Discovery",
+                  "Report-only",
+                  "Enforce"
+                ],
+                "rows": [
+                  [
+                    "allow / pass",
+                    "send + record",
+                    "send + record",
+                    "send + record"
+                  ],
+                  [
+                    "deny/no_match / pass",
+                    "send + record",
+                    "send + violation",
+                    "block + violation"
+                  ],
+                  [
+                    "any / block or incomplete",
+                    "not sent",
+                    "not sent",
+                    "not sent"
+                  ],
+                  [
+                    "invalid / unavailable",
+                    "not sent",
+                    "not sent",
+                    "not sent"
+                  ]
+                ]
+              },
+              {
+                "type": "p",
+                "text": "Only the dedicated runtime adapter can send. In Enforce a confirmed ordinary deny exits before DNS, guard not_run. Discovery and Report-only can transmit unapproved ordinary requests if the guard passes; they are not enforcement or SSRF guarantees. Mode changes do not change the ordinary policy decision."
+              }
+            ]
+          },
+          {
+            "id": "preflight",
+            "title": "Confirm a no-send preflight",
+            "blocks": [
+              {
+                "type": "code",
+                "label": "Terminal (matching source checkout)",
+                "lang": "sh",
+                "code": "cargo run --locked -p outbound-policy-https --example preflight\ncargo run --locked -p outbound-policy-guard --example diagnostics"
+              },
+              {
+                "type": "p",
+                "text": "preflight denies a synthetic GET before DNS (no_match, not_run, not_sent). The guard sample uses synthetic internal-IP input: policy allow, address_forbidden, not_sent. Both require the matching source and approved direct-connection setup where relevant; no actual outbound test is needed. Do not replace the fixture endpoints with real services."
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/crates/https/examples/preflight.rs",
+                    "No-send source example"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/crates/guard/examples/diagnostics.rs",
+                    "Guard diagnostic sample"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "id": "review-steps",
+            "title": "Plan and approve each transition",
+            "blocks": [
+              {
+                "type": "list",
+                "items": [
+                  "Identify protected call sites and uncovered clients; review authorized network routes and DNS before using the runtime.",
+                  "Collect in a test environment, including normal workload, month-end jobs and error paths; store only redacted events.",
+                  "Review Discovery drafts: only actual sent, public, no_match candidates with known methods; never auto-approve or infer path/IP ranges.",
+                  "Use Report-only to examine deviations; do not advance with unidentified violations, incomplete coverage or unresolved guard refusals. Decide and record reviewed policy_version and rollback version.",
+                  "Enforce only after review; use the reviewed prior policy to roll back and keep the connection guard. Unobserved is not obsolete."
+                ]
+              }
+            ]
+          },
+          {
+            "id": "cli-inventory",
+            "title": "Analyze two local fixture periods",
+            "blocks": [
+              {
+                "type": "code",
+                "label": "Terminal (matching source checkout)",
+                "lang": "sh",
+                "code": "cargo build --locked -p outbound-policy-cli\nop=./target/debug/outbound-policy\nd=fixtures/inventory\n\"$op\" audit \"$d/policy-1.json\" \"$d/scope-1.json\" \"$d/events-1.jsonl\"\n\"$op\" inventory \"$d/policy-1.json\" \"$d/scope-1.json\" \"$d/events-1.jsonl\"\n\"$op\" --json diff \"$d/policy-1.json\" \"$d/scope-1.json\" \"$d/events-1.jsonl\" \"$d/policy-2.json\" \"$d/scope-2.json\" \"$d/events-2.jsonl\"\n\"$op\" --json draft \"$d/policy-2.json\" \"$d/scope-2.json\" \"$d/events-2.jsonl\""
+              },
+              {
+                "type": "p",
+                "text": "These are independent commands; evaluate each exit status before proceeding. Expected fixture comparison: new.example is new, old.example is unobserved, notify.example has a changed ordinary verdict. Draft generation is Discovery-only; approved=false and path_review_required=true are not a policy. Audit denial and blocking counts can overlap; TCP connection failures are counted separately."
+              }
+            ]
+          },
+          {
+            "id": "comparability",
+            "title": "Comparable evidence and aliases",
+            "blocks": [
+              {
+                "type": "p",
+                "text": "Match environment, workload, clients, duration, sampling, mode, approved origins and alias scope. Record dropped observations and rejected inputs; incomplete records cannot be compared. Exploration can compare equal samples, overlapping/reversed windows if otherwise valid; classification of new/continuing violations requires both 100% and preceding non-overlapping periods. A missing destination is not disappearance."
+              },
+              {
+                "type": "p",
+                "text": "Default sequential aliases are local, not cross-process identities. For comparable pseudonyms use a protected 32-byte key and matching alias_scope; keep keys outside repositories/reports. Only approved public origins may be displayed plaintext; approval for display is not a network allow. Diagnostics omit URL path/query/body/headers; never reconstruct them from a draft."
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/inventory.md",
+                    "Inventory and migration contracts"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/cli.md",
+                    "CLI commands and statuses"
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "integrations-cookbook",
+        "title": "Rust / Node.js / Laravel integrations",
+        "lead": "Choose offline evaluation or explicitly routed fixed-destination sending, and handle results without automatic retries.",
+        "sections": [
+          {
+            "id": "choose",
+            "title": "Choose the boundary",
+            "blocks": [
+              {
+                "type": "table",
+                "head": [
+                  "Interface",
+                  "Behavior",
+                  "Not included"
+                ],
+                "rows": [
+                  [
+                    "Rust core / Node.js Wasm",
+                    "Pure local evaluation",
+                    "DNS / peer / TLS / HTTP"
+                  ],
+                  [
+                    "Rust HTTPS",
+                    "Dedicated direct HTTPS HTTP/1.1",
+                    "Proxy, shared connections, automatic redirects/retries"
+                  ],
+                  [
+                    "Node.js / PHP webhook",
+                    "Separate matching sender, fixed destination JSON POST",
+                    "Existing HTTP clients, arbitrary destination or auth headers"
+                  ],
+                  [
+                    "IDE",
+                    "Local CLI-backed inspection and report review",
+                    "Runtime enforcement"
+                  ]
+                ]
+              },
+              {
+                "type": "p",
+                "text": "Review supported HTTPS route, trusted resolver, protected hosts/CIDR and organizational approvals. Proxy-required environments and unsupported protocols cannot use this dedicated direct client. Existing Laravel HTTP Client, fetch, reqwest, Guzzle and other SDK traffic is not intercepted."
+              }
+            ]
+          },
+          {
+            "id": "sender",
+            "title": "Prepare a matching sender",
+            "blocks": [
+              {
+                "type": "code",
+                "label": "Terminal (trusted matching source)",
+                "lang": "sh",
+                "code": "cargo build --release --locked -p outbound-policy-webhook\ntarget/release/outbound-policy-webhook --version"
+              },
+              {
+                "type": "code",
+                "label": "Expected version output",
+                "lang": "json",
+                "code": "{\"core\":\"0.1.0\",\"protocol_version\":1,\"version\":\"0.1.0\"}"
+              },
+              {
+                "type": "p",
+                "text": "Node.js package does not include the binary. PHP 8+ on Unix requires proc_open; place the repository's Webhook.php in your app and use absolute, administrator-controlled paths. Match binary, wrapper/core version and protocol before sending; version is not publisher authentication."
+              }
+            ]
+          },
+          {
+            "id": "blocked",
+            "title": "Synthetic preflight only: blocked fixture",
+            "blocks": [
+              {
+                "type": "p",
+                "text": "These official loopback fixtures have no internal exception and should block before HTTP send with address_forbidden. Execute only in the documented approved isolated test setup; postJson attempts a send and must never be pointed at production for this exercise. Stop if the fixture or environment differs."
+              },
+              {
+                "type": "code",
+                "label": "check.mjs",
+                "lang": "js",
+                "code": "import { postJson } from '@akito_tsukahara/outbound-policy/webhook';\nconst root = '/path/to/outbound-policy';\nconst result = await postJson({\n  binary: root + '/target/release/outbound-policy-webhook',\n  profile: root + '/fixtures/webhook.json',\n  policy: root + '/fixtures/webhook-policy.json'\n}, { invoice: 42 });\nconsole.log(result.error);"
+              },
+              {
+                "type": "code",
+                "label": "check.php",
+                "lang": "php",
+                "code": "<?php\n$root = '/path/to/outbound-policy';\nrequire $root . '/integrations/php/Webhook.php';\n$hook = new OutboundPolicy\\Webhook(\n    $root . '/target/release/outbound-policy-webhook',\n    $root . '/fixtures/webhook.json',\n    $root . '/fixtures/webhook-policy.json'\n);\n$result = $hook->postJson(['invoice' => 42]);\necho $result['error'];"
+              },
+              {
+                "type": "code",
+                "label": "Expected fixture result",
+                "lang": "text",
+                "code": "address_forbidden"
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/fixtures/webhook.json",
+                    "webhook.json"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/fixtures/webhook-policy.json",
+                    "webhook-policy.json"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/research/verification.md",
+                    "Isolated verification requirements"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "id": "laravel",
+            "title": "Laravel service registration (illustrative)",
+            "blocks": [
+              {
+                "type": "p",
+                "text": "After placing the trusted Webhook.php in the application and arranging autoloading, register a service in AppServiceProvider::register. Define these config entries yourself in config/outbound.php; use operator-controlled absolute paths, never request input. This snippet only constructs the wrapper and does not send. The application-specific Laravel integration has not been run here."
+              },
+              {
+                "type": "code",
+                "label": "AppServiceProvider.php — register()",
+                "lang": "php",
+                "code": "$this->app->singleton(\\OutboundPolicy\\Webhook::class, function () {\n    return new \\OutboundPolicy\\Webhook(\n        config('outbound.binary'),\n        config('outbound.profile'),\n        config('outbound.policy')\n    );\n});"
+              },
+              {
+                "type": "p",
+                "text": "Restrict the configured files and executable to approved deployment changes, verify version/protocol during deployment, and use the service only for the explicitly reviewed fixed destination. Do not take a URL, binary or policy path from user-controlled requests. Do not bind this service as a transparent replacement for arbitrary HTTP calls."
+              }
+            ]
+          },
+          {
+            "id": "result",
+            "title": "Handle response, not just Allow",
+            "blocks": [
+              {
+                "type": "table",
+                "head": [
+                  "Status / error",
+                  "Meaning",
+                  "Action"
+                ],
+                "rows": [
+                  [
+                    "HTTP 100–599 / null",
+                    "Response received, even 3xx/5xx",
+                    "Check application semantics; no automatic retry"
+                  ],
+                  [
+                    "null / known pre-send error",
+                    "Known not sent",
+                    "Review config, deny or guard reason"
+                  ],
+                  [
+                    "null / delivery_unknown",
+                    "Delivery uncertain",
+                    "Investigate without automatically replaying"
+                  ],
+                  [
+                    "audit_failed",
+                    "Record failed, not transmission failure",
+                    "Preserve separate result; do not replay"
+                  ]
+                ]
+              },
+              {
+                "type": "p",
+                "text": "Unknown protocol/version, broken output or timeout can be delivery_unknown even when a request was sent. PHP is synchronous; do not assume a request can be cancelled after dispatch. For Rust HTTPS, execution.result and execution.audit are independent. Do not expose raw URLs, request body, headers, policy or exception text in diagnostics."
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/integrations.md",
+                    "Full adapter contract"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/rust.md",
+                    "Rust initialization and transport limits"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/development/connection-guard.md",
+                    "Connection guard conditions"
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "cli-ide",
+        "title": "CLI and IDE operation reference",
+        "lead": "Work with local files and redacted observations; distinguish command success, denial, incomplete evaluation and actual transport.",
+        "sections": [
+          {
+            "id": "commands",
+            "title": "Command roles",
+            "blocks": [
+              {
+                "type": "table",
+                "head": [
+                  "Command",
+                  "Inputs",
+                  "Outcome"
+                ],
+                "rows": [
+                  [
+                    "validate",
+                    "Policy file",
+                    "Schema/compile checks"
+                  ],
+                  [
+                    "evaluate",
+                    "Policy + raw observation JSONL",
+                    "Ordinary verdict/reason/IDs, no network"
+                  ],
+                  [
+                    "audit",
+                    "Policy + scope + redacted event JSONL",
+                    "Stored decision/guard/outcome audit"
+                  ],
+                  [
+                    "inventory",
+                    "Same saved inputs",
+                    "Group counts with completeness condition"
+                  ],
+                  [
+                    "diff",
+                    "Two sets of policy/scope/event files",
+                    "Exploratory difference / violation classification"
+                  ],
+                  [
+                    "draft",
+                    "Discovery saved inputs",
+                    "Unapproved candidates, never config changes"
+                  ]
+                ]
+              },
+              {
+                "type": "p",
+                "text": "Use --json for machine-readable output, not SARIF. One input may use '-' for standard input. Stored diagnostics are not sufficient to re-evaluate raw URL/path/IP; use separately protected original observations if legitimately needed."
+              }
+            ]
+          },
+          {
+            "id": "exit",
+            "title": "Exit codes",
+            "blocks": [
+              {
+                "type": "table",
+                "head": [
+                  "Code",
+                  "Meaning"
+                ],
+                "rows": [
+                  [
+                    "0",
+                    "Completed; inspect report for candidates/differences"
+                  ],
+                  [
+                    "1",
+                    "evaluate deny or audit deny/block"
+                  ],
+                  [
+                    "2",
+                    "Argument/config/input mismatch"
+                  ],
+                  [
+                    "3",
+                    "I/O failure"
+                  ],
+                  [
+                    "4",
+                    "Pending/invalid, connection/delivery uncertainty, incomplete or incomparable; takes precedence over 1"
+                  ]
+                ]
+              },
+              {
+                "type": "p",
+                "text": "CI should halt on nonzero for evaluate/audit. Exit 0 does not imply every request was sent or the network is protected. The command does not perform DNS/HTTP. Use only synthetic inputs in CI; never dump raw settings or observation contents."
+              }
+            ]
+          },
+          {
+            "id": "ide",
+            "title": "IDE setup and troubleshooting",
+            "blocks": [
+              {
+                "type": "list",
+                "items": [
+                  "Use a trusted matching CLI absolute path in Settings → Tools → Outbound Policy; the project cannot choose an executable.",
+                  "Use Check CLI to verify version/core and fixed examples before adopting results; unknown versions, missing CLI or indexing can yield UNKNOWN.",
+                  "Java source candidates and local reports are review-only; no interception or auto-execution of the application."
+                ]
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/intellij.md",
+                    "IDE operation and compatibility"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/cli.md",
+                    "CLI manual"
+                  ]
+                ]
+              }
+            ]
           }
         ]
       },
@@ -1077,6 +1830,759 @@
                   [
                     "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/intellij.md",
                     "IDE"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "id": "detailed-guides",
+            "title": "詳細ガイド",
+            "blocks": [
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "../policy-reference/index.html",
+                    "ポリシー・理由コードリファレンス"
+                  ],
+                  [
+                    "../rollout-inventory/index.html",
+                    "段階導入・通信棚卸し 実践ガイド"
+                  ],
+                  [
+                    "../integrations-cookbook/index.html",
+                    "Rust / Node.js / Laravel連携 実践ガイド"
+                  ],
+                  [
+                    "../cli-ide/index.html",
+                    "CLI・IDE操作リファレンス"
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "policy-reference",
+        "title": "ポリシー・理由コードリファレンス",
+        "lead": "厳密な許可宛先、通常ルール優先順位、通信しない合成観測での検証を解説します。",
+        "sections": [
+          {
+            "id": "fields",
+            "title": "全設定項目",
+            "blocks": [
+              {
+                "type": "table",
+                "head": [
+                  "キー",
+                  "必須",
+                  "意味"
+                ],
+                "rows": [
+                  [
+                    "schema_version",
+                    "必須 / 1",
+                    "契約バージョン。未知版はエラー。"
+                  ],
+                  [
+                    "policy_version",
+                    "必須",
+                    "管理者が付ける適用版。パッケージ版とは独立。ASCII英数字・._- の1〜64文字。"
+                  ],
+                  [
+                    "mode",
+                    "必須",
+                    "discovery / report_only / enforce。自動フォールバックしない。"
+                  ],
+                  [
+                    "rules",
+                    "必須",
+                    "通常ルール配列。空集合は許可しない。"
+                  ],
+                  [
+                    "id",
+                    "各ルール必須",
+                    "安定した一意ID。適用版と同じ構文。別用途に再利用しない。"
+                  ],
+                  [
+                    "effect",
+                    "必須",
+                    "allowまたはdeny。明示deny優先。"
+                  ],
+                  [
+                    "client",
+                    "必須",
+                    "完全一致クライアントID。同じID構文。信頼済みアプリコードで固定。"
+                  ],
+                  [
+                    "origin",
+                    "必須",
+                    "scheme://host[:port]。scheme・host・実効portで照合。パス・query・fragment・ワイルドカード不可。HTTP判定はオフラインのみで専用HTTPS送信対象外。"
+                  ],
+                  [
+                    "methods",
+                    "必須",
+                    "空でない完全一致メソッド。大小文字区別、GETはHEADを含まない。"
+                  ],
+                  [
+                    "path",
+                    "任意",
+                    "完全一致ASCIIパス（非ASCIIは符号化）。省略は全パス。末尾/区別、queryは照合対象外。曖昧符号化拒否。認可の代替ではない。"
+                  ],
+                  [
+                    "ips",
+                    "任意",
+                    "指定時は空でないIP/CIDR配列。CIDRはネットワークアドレス。IP条件でIPv4射影IPv6を正規化（Origin同一性とは別）。複数allowで候補を足し合わせない。"
+                  ]
+                ]
+              },
+              {
+                "type": "p",
+                "text": "未知／重複キー・不正schema・ID重複・任意項目null・矛盾／不正条件は初期化エラー。ルール内各項目はAND、集合内はOR。並び順に依存せず同効果IDは昇順。ルール不一致はdeny。"
+              }
+            ]
+          },
+          {
+            "id": "matrix",
+            "title": "完全一致・IP優先順位の再現例",
+            "blocks": [
+              {
+                "type": "p",
+                "text": "同版ソースCLIを用意し作業用ディレクトリに2ファイルを保存。例示用ドメイン・IPは固定観測値のみで、CLIは名前解決・通信しません。"
+              },
+              {
+                "type": "code",
+                "label": "matrix-policy.json",
+                "lang": "json",
+                "code": "{\n  \"schema_version\": 1,\n  \"policy_version\": \"billing-09\",\n  \"mode\": \"enforce\",\n  \"rules\": [\n    {\n      \"id\": \"notify-post\",\n      \"effect\": \"allow\",\n      \"client\": \"billing\",\n      \"origin\": \"https://notify.example\",\n      \"methods\": [\n        \"POST\"\n      ],\n      \"path\": \"/v1/invoices\",\n      \"ips\": [\n        \"192.0.2.0/24\"\n      ]\n    },\n    {\n      \"id\": \"notify-deny\",\n      \"effect\": \"deny\",\n      \"client\": \"billing\",\n      \"origin\": \"https://notify.example\",\n      \"methods\": [\n        \"POST\"\n      ],\n      \"path\": \"/v1/invoices\",\n      \"ips\": [\n        \"192.0.2.8\"\n      ]\n    }\n  ]\n}"
+              },
+              {
+                "type": "code",
+                "label": "matrix-observations.jsonl",
+                "lang": "json",
+                "code": "{\"client\":\"billing\",\"method\":\"POST\",\"raw_url\":\"https://notify.example/v1/invoices\",\"resolution\":{\"complete\":[\"192.0.2.1\"]}}\n{\"client\":\"billing\",\"method\":\"POST\",\"raw_url\":\"https://notify.example/v1/invoices\",\"resolution\":{\"complete\":[\"192.0.2.1\",\"192.0.2.8\"]}}\n{\"client\":\"billing\",\"method\":\"POST\",\"raw_url\":\"https://notify.example/v1/invoices\",\"resolution\":{\"complete\":[\"192.0.2.1\",\"198.51.100.1\"]}}\n{\"client\":\"billing\",\"method\":\"POST\",\"raw_url\":\"https://notify.example/v1/invoices\"}\n{\"client\":\"billing\",\"method\":\"POST\",\"raw_url\":\"https://notify.example/v1/invoices\",\"resolution\":\"incomplete\"}\n{\"client\":\"billing\",\"method\":\"GET\",\"raw_url\":\"https://notify.example/v1/invoices\",\"resolution\":{\"complete\":[\"192.0.2.1\"]}}\n{\"client\":\"billing\",\"method\":\"POST\",\"raw_url\":\"https://notify.example:444/v1/invoices\",\"resolution\":{\"complete\":[\"192.0.2.1\"]}}\n{\"client\":\"billing\",\"method\":\"POST\",\"raw_url\":\"https://notify.example/v1/invoices/\",\"resolution\":{\"complete\":[\"192.0.2.1\"]}}\n{\"client\":\"billing\",\"method\":\"POST\",\"raw_url\":\"https://notify.example/v1/invoices?demo=1\",\"resolution\":{\"complete\":[\"192.0.2.1\"]}}\n{\"client\":\"billing\",\"method\":\"POST\",\"raw_url\":\"https://notify.example/v1/invoices#fragment\",\"resolution\":{\"complete\":[\"192.0.2.1\"]}}"
+              },
+              {
+                "type": "code",
+                "label": "Terminal",
+                "lang": "sh",
+                "code": "outbound-policy validate matrix-policy.json\noutbound-policy --json evaluate matrix-policy.json matrix-observations.jsonl"
+              },
+              {
+                "type": "table",
+                "head": [
+                  "行",
+                  "判定",
+                  "理由",
+                  "ルールID"
+                ],
+                "rows": [
+                  [
+                    "1",
+                    "allow",
+                    "explicit_allow",
+                    "notify-post"
+                  ],
+                  [
+                    "2",
+                    "deny",
+                    "explicit_deny",
+                    "notify-deny"
+                  ],
+                  [
+                    "3",
+                    "deny",
+                    "no_match",
+                    "—"
+                  ],
+                  [
+                    "4",
+                    "pending",
+                    "needs_resolution",
+                    "—"
+                  ],
+                  [
+                    "5",
+                    "invalid",
+                    "dns_incomplete",
+                    "—"
+                  ],
+                  [
+                    "6",
+                    "deny",
+                    "no_match",
+                    "—"
+                  ],
+                  [
+                    "7",
+                    "deny",
+                    "no_match",
+                    "—"
+                  ],
+                  [
+                    "8",
+                    "deny",
+                    "no_match",
+                    "—"
+                  ],
+                  [
+                    "9",
+                    "allow",
+                    "explicit_allow",
+                    "notify-post"
+                  ],
+                  [
+                    "10",
+                    "invalid",
+                    "invalid_url",
+                    "—"
+                  ]
+                ]
+              },
+              {
+                "type": "p",
+                "text": "pending／invalidが拒否（終了1）に優先するため evaluate の期待終了4。2行目はallowが全IPを含んでも明示deny、3行目は全候補条件不成立、9行目のqueryは照合対象外。通信・接続ガード判定を意味しません。"
+              }
+            ]
+          },
+          {
+            "id": "reason-codes",
+            "title": "全通常判定理由コード",
+            "blocks": [
+              {
+                "type": "table",
+                "head": [
+                  "判定",
+                  "理由",
+                  "意味"
+                ],
+                "rows": [
+                  [
+                    "allow",
+                    "explicit_allow",
+                    "許可ルール一致、決定に影響するdenyや未解決要件なし。"
+                  ],
+                  [
+                    "deny",
+                    "explicit_deny",
+                    "deny一致。該当deny IDを返す。"
+                  ],
+                  [
+                    "deny",
+                    "no_match",
+                    "通常allowが適用できない（未解決のdeny候補だけの場合も）。"
+                  ],
+                  [
+                    "pending",
+                    "needs_resolution",
+                    "IP条件で結果が変わり得て完全解決なし。"
+                  ],
+                  [
+                    "invalid",
+                    "invalid_url",
+                    "URLの解析または入力制約違反。"
+                  ],
+                  [
+                    "invalid",
+                    "invalid_request",
+                    "クライアントIDまたはメソッドトークン不正。"
+                  ],
+                  [
+                    "invalid",
+                    "parser_mismatch",
+                    "アダプターの解釈不一致またはIPリテラル観測不整合。"
+                  ],
+                  [
+                    "invalid",
+                    "dns_incomplete",
+                    "ホスト名の解決が不完全または候補ゼロ。"
+                  ]
+                ]
+              },
+              {
+                "type": "p",
+                "text": "Decision.reasonはこの8種類だけ。接続・送達・記録の理由とは別。Pending/Invalidを許可に変換しない。ルール検証エラーはConfigErrorでありDecisionを捏造しない。"
+              }
+            ]
+          },
+          {
+            "id": "boundary",
+            "title": "名前解決・送信境界",
+            "blocks": [
+              {
+                "type": "p",
+                "text": "resolution省略はnot_run。completeは全終端IP、incomplete／空はinvalid。IPリテラルはDNS不要で観測不整合はparser_mismatch。evaluate_with_urlはアダプターのURL解釈を比較するがHost・peer・TLS検証は行わない。生URL・設定を診断やログに残さない。"
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/SPEC.md",
+                    "判定契約"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/THREAT_MODEL.md",
+                    "脅威モデル・接続条件"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/crates/core/tests/contracts.rs",
+                    "設定・判定契約試験"
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "rollout-inventory",
+        "title": "段階導入・通信棚卸し 実践ガイド",
+        "lead": "観測から制御・レビュー可能な記録へ進み、観測範囲外を検査済みにしません。",
+        "sections": [
+          {
+            "id": "modes",
+            "title": "Discovery → Report-only → Enforce",
+            "blocks": [
+              {
+                "type": "table",
+                "head": [
+                  "通常判定／ガード",
+                  "Discovery",
+                  "Report-only",
+                  "Enforce"
+                ],
+                "rows": [
+                  [
+                    "allow / pass",
+                    "送信・記録",
+                    "送信・記録",
+                    "送信・記録"
+                  ],
+                  [
+                    "deny/no_match / pass",
+                    "送信・記録",
+                    "送信・違反通知",
+                    "遮断・違反通知"
+                  ],
+                  [
+                    "任意／遮断・不完全",
+                    "未送信",
+                    "未送信",
+                    "未送信"
+                  ],
+                  [
+                    "不正／評価不能",
+                    "未送信",
+                    "未送信",
+                    "未送信"
+                  ]
+                ]
+              },
+              {
+                "type": "p",
+                "text": "送信は専用実行時アダプターだけ。Enforceの確定拒否はDNS前終了でguard not_run。Discovery・Report-onlyはガード通過時に通常未許可でも送信するため強制・SSRF防御保証ではない。モード変更で通常判定は変わらない。"
+              }
+            ]
+          },
+          {
+            "id": "preflight",
+            "title": "未送信の事前検査",
+            "blocks": [
+              {
+                "type": "code",
+                "label": "Terminal (matching source checkout)",
+                "lang": "sh",
+                "code": "cargo run --locked -p outbound-policy-https --example preflight\ncargo run --locked -p outbound-policy-guard --example diagnostics"
+              },
+              {
+                "type": "p",
+                "text": "preflightは合成GETをDNS前に拒否（no_match・not_run・not_sent）。guardサンプルは合成内部IPで通常allow・address_forbidden・not_sent。同版ソースと必要な場合の承認済み直結条件が必要。実通信の試験は不要、入力を実サービスに変更しない。"
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/crates/https/examples/preflight.rs",
+                    "未送信例ソース"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/crates/guard/examples/diagnostics.rs",
+                    "ガード診断例"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "id": "review-steps",
+            "title": "移行ごとの確認・承認",
+            "blocks": [
+              {
+                "type": "list",
+                "items": [
+                  "保護対象と対象外クライアントを洗い出し、実行時導入前に承認済み経路・DNSを審査。",
+                  "検証環境で正常処理・月末バッチ・異常経路を観測しマスク済みイベントのみ保管。",
+                  "Discovery下書きは実送信済み・公開先・no_match・既知メソッドだけ。自動承認やパス／IP範囲の推測はしない。",
+                  "Report-onlyで逸脱を確認し、未分類違反・不完全収集・ガード拒否未解決のまま進めない。審査済みpolicy_versionと切戻し版を記録。",
+                  "審査後Enforce。切戻しは審査済み旧版を使い接続ガードを維持。未観測は不要とは限らない。"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "cli-inventory",
+            "title": "2期間のローカル集計・比較",
+            "blocks": [
+              {
+                "type": "code",
+                "label": "Terminal (matching source checkout)",
+                "lang": "sh",
+                "code": "cargo build --locked -p outbound-policy-cli\nop=./target/debug/outbound-policy\nd=fixtures/inventory\n\"$op\" audit \"$d/policy-1.json\" \"$d/scope-1.json\" \"$d/events-1.jsonl\"\n\"$op\" inventory \"$d/policy-1.json\" \"$d/scope-1.json\" \"$d/events-1.jsonl\"\n\"$op\" --json diff \"$d/policy-1.json\" \"$d/scope-1.json\" \"$d/events-1.jsonl\" \"$d/policy-2.json\" \"$d/scope-2.json\" \"$d/events-2.jsonl\"\n\"$op\" --json draft \"$d/policy-2.json\" \"$d/scope-2.json\" \"$d/events-2.jsonl\""
+              },
+              {
+                "type": "p",
+                "text": "各コマンドを独立に実行し終了コードを確認。付属比較例の期待：new.exampleが新規、old.exampleは未観測、notify.exampleは通常判定変更。draftはDiscovery専用、approved=false・path_review_required=trueは設定ではない。監査の拒否数と遮断数は重複し得る。TCP失敗は別件数。"
+              }
+            ]
+          },
+          {
+            "id": "comparability",
+            "title": "比較可能な観測根拠・別名",
+            "blocks": [
+              {
+                "type": "p",
+                "text": "環境・業務・クライアント・期間長・収集率・モード・公開表示Origin・別名識別子を揃える。欠損・読込拒否を記録し不完全記録は比較不可。同率標本・重複／逆順は他条件が揃えば探索差分のみ。新規／継続違反の分類は双方100%かつ前後が重ならない期間。未観測を消失と断定しない。"
+              },
+              {
+                "type": "p",
+                "text": "連番別名はローカルだけでプロセス間識別不可。比較用は保護した32バイト鍵・同じalias_scopeを使用、鍵はrepoや記録から分離。承認した公開Originのみ平文表示で、表示承認は通信許可ではない。診断にパス・query・本文・ヘッダーなし。下書きから復元しない。"
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/inventory.md",
+                    "集計・移行契約"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/cli.md",
+                    "CLIコマンド・終了コード"
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "integrations-cookbook",
+        "title": "Rust / Node.js / Laravel連携 実践ガイド",
+        "lead": "オフライン判定と明示的な固定宛先送信を選び、結果を自動再送せず扱います。",
+        "sections": [
+          {
+            "id": "choose",
+            "title": "利用境界を選ぶ",
+            "blocks": [
+              {
+                "type": "table",
+                "head": [
+                  "インターフェース",
+                  "動作",
+                  "対象外"
+                ],
+                "rows": [
+                  [
+                    "Rust core / Node.js Wasm",
+                    "純粋なローカル判定",
+                    "DNS / peer / TLS / HTTP"
+                  ],
+                  [
+                    "Rust HTTPS",
+                    "専用直結HTTPS HTTP/1.1",
+                    "proxy・接続共有・自動追従／再送"
+                  ],
+                  [
+                    "Node.js / PHP webhook",
+                    "同版別置き送信機・固定宛先JSON POST",
+                    "既存HTTPクライアント・任意宛先・認証ヘッダー"
+                  ],
+                  [
+                    "IDE",
+                    "ローカルCLIによる検査・閲覧",
+                    "実行時遮断"
+                  ]
+                ]
+              },
+              {
+                "type": "p",
+                "text": "対応HTTPS経路・信頼DNS・保護ホスト／CIDR・組織承認を確認。proxy必須環境や非対応プロトコルは専用直結クライアント利用不可。既存Laravel HTTP Client・fetch・reqwest・Guzzle・SDK通信は捕捉しません。"
+              }
+            ]
+          },
+          {
+            "id": "sender",
+            "title": "同版送信バイナリの準備",
+            "blocks": [
+              {
+                "type": "code",
+                "label": "Terminal (trusted matching source)",
+                "lang": "sh",
+                "code": "cargo build --release --locked -p outbound-policy-webhook\ntarget/release/outbound-policy-webhook --version"
+              },
+              {
+                "type": "code",
+                "label": "期待する版出力",
+                "lang": "json",
+                "code": "{\"core\":\"0.1.0\",\"protocol_version\":1,\"version\":\"0.1.0\"}"
+              },
+              {
+                "type": "p",
+                "text": "npmにバイナリは含まれない。PHP 8以上Unixでproc_openが必要。repoのWebhook.phpをアプリに置き、管理者管理の絶対パスを使用。送信前に実行ファイル・wrapper/core版・protocolを照合。版は発行者証明ではない。"
+              }
+            ]
+          },
+          {
+            "id": "blocked",
+            "title": "合成の遮断例（事前確認専用）",
+            "blocks": [
+              {
+                "type": "p",
+                "text": "公式ループバック入力には内部例外がなくaddress_forbiddenでHTTP前遮断が期待。文書化された承認済み隔離検証環境でのみ実行し、postJsonは送信を試みるので実サービスへ向けない。入力・環境が異なるなら中止。"
+              },
+              {
+                "type": "code",
+                "label": "check.mjs",
+                "lang": "js",
+                "code": "import { postJson } from '@akito_tsukahara/outbound-policy/webhook';\nconst root = '/path/to/outbound-policy';\nconst result = await postJson({\n  binary: root + '/target/release/outbound-policy-webhook',\n  profile: root + '/fixtures/webhook.json',\n  policy: root + '/fixtures/webhook-policy.json'\n}, { invoice: 42 });\nconsole.log(result.error);"
+              },
+              {
+                "type": "code",
+                "label": "check.php",
+                "lang": "php",
+                "code": "<?php\n$root = '/path/to/outbound-policy';\nrequire $root . '/integrations/php/Webhook.php';\n$hook = new OutboundPolicy\\Webhook(\n    $root . '/target/release/outbound-policy-webhook',\n    $root . '/fixtures/webhook.json',\n    $root . '/fixtures/webhook-policy.json'\n);\n$result = $hook->postJson(['invoice' => 42]);\necho $result['error'];"
+              },
+              {
+                "type": "code",
+                "label": "期待する入力結果",
+                "lang": "text",
+                "code": "address_forbidden"
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/fixtures/webhook.json",
+                    "webhook.json"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/fixtures/webhook-policy.json",
+                    "webhook-policy.json"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/research/verification.md",
+                    "隔離試験条件"
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "id": "laravel",
+            "title": "Laravelサービス登録（構成例）",
+            "blocks": [
+              {
+                "type": "p",
+                "text": "信頼済みWebhook.phpを配置しautoload設定後、AppServiceProvider::registerでサービス登録。config/outbound.phpに設定キーを自分で定義し、管理者管理の絶対パスを使いリクエスト入力で選ばせない。この断片はwrapperを構築するだけで送信せず、Laravel実機検証は未実施。"
+              },
+              {
+                "type": "code",
+                "label": "AppServiceProvider.php — register()",
+                "lang": "php",
+                "code": "$this->app->singleton(\\OutboundPolicy\\Webhook::class, function () {\n    return new \\OutboundPolicy\\Webhook(\n        config('outbound.binary'),\n        config('outbound.profile'),\n        config('outbound.policy')\n    );\n});"
+              },
+              {
+                "type": "p",
+                "text": "設定・実行ファイルを承認済みデプロイ変更に限定し、デプロイ時に版・protocolを確認。サービスは審査済み固定宛先だけに利用。利用者入力からURL・バイナリ・設定パスを決めず、任意HTTPの透過置換にしない。"
+              }
+            ]
+          },
+          {
+            "id": "result",
+            "title": "Allowだけでなく送信結果を扱う",
+            "blocks": [
+              {
+                "type": "table",
+                "head": [
+                  "status / error",
+                  "意味",
+                  "扱い"
+                ],
+                "rows": [
+                  [
+                    "HTTP 100–599 / null",
+                    "HTTP応答あり（3xx/5xx含む）",
+                    "業務上の成功を確認・自動再送なし"
+                  ],
+                  [
+                    "null / known pre-send error",
+                    "未送信確定",
+                    "設定・拒否・ガード理由確認"
+                  ],
+                  [
+                    "null / delivery_unknown",
+                    "送達不明",
+                    "自動再送せず調査"
+                  ],
+                  [
+                    "audit_failed",
+                    "記録失敗であり送信失敗ではない",
+                    "通信結果を分離して維持・再送しない"
+                  ]
+                ]
+              },
+              {
+                "type": "p",
+                "text": "未知protocol／版・出力破損・タイムアウトは、送信済みでもdelivery_unknownになり得る。PHPは同期で、送信開始後に取消できると仮定しない。Rust HTTPSのexecution.resultとexecution.auditは独立。生URL・本文・ヘッダー・設定・例外文字列を診断に出さない。"
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/integrations.md",
+                    "アダプター契約"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/rust.md",
+                    "Rust初期化・送信制約"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/development/connection-guard.md",
+                    "接続ガード条件"
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "cli-ide",
+        "title": "CLI・IDE操作リファレンス",
+        "lead": "ローカルファイルとマスク済み観測を扱い、コマンド成功・拒否・未確定・実通信を区別します。",
+        "sections": [
+          {
+            "id": "commands",
+            "title": "コマンドの役割",
+            "blocks": [
+              {
+                "type": "table",
+                "head": [
+                  "コマンド",
+                  "入力",
+                  "結果"
+                ],
+                "rows": [
+                  [
+                    "validate",
+                    "設定",
+                    "スキーマ・コンパイル検査"
+                  ],
+                  [
+                    "evaluate",
+                    "設定＋生観測JSONL",
+                    "通常判定・理由・ID、通信なし"
+                  ],
+                  [
+                    "audit",
+                    "設定＋範囲＋診断JSONL",
+                    "記録済み通常判定・ガード・送達監査"
+                  ],
+                  [
+                    "inventory",
+                    "同じ保存入力",
+                    "完全性条件付き集計"
+                  ],
+                  [
+                    "diff",
+                    "2期間の設定・範囲・記録",
+                    "探索差分／違反分類"
+                  ],
+                  [
+                    "draft",
+                    "Discoveryの保存入力",
+                    "未承認候補、自動設定変更なし"
+                  ]
+                ]
+              },
+              {
+                "type": "p",
+                "text": "機械可読出力には--json（SARIFではない）。1入力のみ '-' で標準入力可。保存診断から元のURL・パス・IP再評価は不可、正当な必要がある場合は別管理の元観測を使う。"
+              }
+            ]
+          },
+          {
+            "id": "exit",
+            "title": "終了コード",
+            "blocks": [
+              {
+                "type": "table",
+                "head": [
+                  "コード",
+                  "意味"
+                ],
+                "rows": [
+                  [
+                    "0",
+                    "完了。候補・差分は結果で確認"
+                  ],
+                  [
+                    "1",
+                    "evaluate拒否またはaudit拒否／遮断"
+                  ],
+                  [
+                    "2",
+                    "引数・設定・入力の不整合"
+                  ],
+                  [
+                    "3",
+                    "入出力失敗"
+                  ],
+                  [
+                    "4",
+                    "保留／不正・接続／送達不明・欠損・比較不能。1より優先"
+                  ]
+                ]
+              },
+              {
+                "type": "p",
+                "text": "CIではevaluate／auditの非ゼロで停止。0は全送信成功やネットワーク保護を保証しません。CLIはDNS／HTTPなし。CIは合成入力のみ、設定全文・観測内容は出力しない。"
+              }
+            ]
+          },
+          {
+            "id": "ide",
+            "title": "IDE設定・トラブル対応",
+            "blocks": [
+              {
+                "type": "list",
+                "items": [
+                  "Settings → Tools → Outbound Policy で信頼済み同版CLI絶対パスを指定。プロジェクトから実行先を選べない。",
+                  "Check CLIで版／core・固定例を照合。未知版・CLI欠如・インデックス中はUNKNOWNになり得る。",
+                  "Java候補・ローカルレポートはレビュー用途でアプリ通信を捕捉・自動実行しない。"
+                ]
+              },
+              {
+                "type": "links",
+                "links": [
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/intellij.md",
+                    "IDE操作・互換性"
+                  ],
+                  [
+                    "https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/cli.md",
+                    "CLI操作手順"
                   ]
                 ]
               }

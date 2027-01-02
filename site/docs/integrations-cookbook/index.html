@@ -1,0 +1,69 @@
+<!doctype html>
+<!-- Generated from docs/user-guide/content.json by scripts/render-user-docs.cjs. Edit source, then regenerate. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Choose offline evaluation or explicitly routed fixed-destination sending, and handle results without automatic retries.">
+<title>Rust / Node.js / Laravel integrations · Outbound Policy Docs</title>
+<link rel="stylesheet" href="../docs.css">
+<script defer src="../docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="top-inner"><a class="brand" href="../../index.html?lang=en">Outbound Policy</a><span class="version">v0.1.0</span><nav aria-label="Project"><a href="../index.html">Docs</a><a href="https://github.com/AkitoTsukahara/outbound-policy">GitHub</a><a lang="ja" hreflang="ja" href="../ja/integrations-cookbook/index.html">日本語</a></nav></div></header>
+<div class="layout">
+<aside class="sidebar"><nav aria-label="Documentation navigation">
+<div class="nav-title">Getting started</div><ul><li><a href="../index.html">Installation</a></li><li><a href="../quickstart/index.html">Quickstart</a></li><li><a href="../configuration/index.html">Configuration</a></li></ul>
+<div class="nav-title">Usage & reference</div><ul><li><a href="../usage/index.html">Feature guides</a></li><li><a href="../policy-reference/index.html">Policy and reason-code reference</a></li><li><a href="../rollout-inventory/index.html">Staged rollout and inventory cookbook</a></li><li><a href="index.html" aria-current="page">Rust / Node.js / Laravel integrations</a></li><li><a href="../cli-ide/index.html">CLI and IDE operation reference</a></li><li><a href="../reference/index.html">Reference &amp; troubleshooting</a></li></ul>
+<div class="nav-title">Project</div><ul><li><a href="https://github.com/AkitoTsukahara/outbound-policy/releases/tag/v0.1.0">Release files</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/SUPPORT.md">Support</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/SECURITY.md">Security reporting</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/PRIVACY.md">Privacy</a></li></ul>
+</nav></aside>
+<main id="main"><div class="breadcrumb">Documentation / v0.1.0</div><h1>Rust / Node.js / Laravel integrations</h1><p class="lead">Choose offline evaluation or explicitly routed fixed-destination sending, and handle results without automatic retries.</p>
+<section id="choose"><h2>Choose the boundary</h2>
+<div class="table-wrap" tabindex="0"><table><thead><tr><th scope="col">Interface</th><th scope="col">Behavior</th><th scope="col">Not included</th></tr></thead><tbody><tr><th scope="row">Rust core / Node.js Wasm</th><td>Pure local evaluation</td><td>DNS / peer / TLS / HTTP</td></tr><tr><th scope="row">Rust HTTPS</th><td>Dedicated direct HTTPS HTTP/1.1</td><td>Proxy, shared connections, automatic redirects/retries</td></tr><tr><th scope="row">Node.js / PHP webhook</th><td>Separate matching sender, fixed destination JSON POST</td><td>Existing HTTP clients, arbitrary destination or auth headers</td></tr><tr><th scope="row">IDE</th><td>Local CLI-backed inspection and report review</td><td>Runtime enforcement</td></tr></tbody></table></div>
+<p>Review supported HTTPS route, trusted resolver, protected hosts/CIDR and organizational approvals. Proxy-required environments and unsupported protocols cannot use this dedicated direct client. Existing Laravel HTTP Client, fetch, reqwest, Guzzle and other SDK traffic is not intercepted.</p></section>
+<section id="sender"><h2>Prepare a matching sender</h2>
+<div class="code-block"><div class="code-head"><span>Terminal (trusted matching source)</span><button class="copy" type="button" hidden>Copy</button></div><pre><code class="language-sh">cargo build --release --locked -p outbound-policy-webhook
+target/release/outbound-policy-webhook --version</code></pre></div>
+<div class="code-block"><div class="code-head"><span>Expected version output</span><button class="copy" type="button" hidden>Copy</button></div><pre><code class="language-json">{&quot;core&quot;:&quot;0.1.0&quot;,&quot;protocol_version&quot;:1,&quot;version&quot;:&quot;0.1.0&quot;}</code></pre></div>
+<p>Node.js package does not include the binary. PHP 8+ on Unix requires proc_open; place the repository&#39;s Webhook.php in your app and use absolute, administrator-controlled paths. Match binary, wrapper/core version and protocol before sending; version is not publisher authentication.</p></section>
+<section id="blocked"><h2>Synthetic preflight only: blocked fixture</h2>
+<p>These official loopback fixtures have no internal exception and should block before HTTP send with address_forbidden. Execute only in the documented approved isolated test setup; postJson attempts a send and must never be pointed at production for this exercise. Stop if the fixture or environment differs.</p>
+<div class="code-block"><div class="code-head"><span>check.mjs</span><button class="copy" type="button" hidden>Copy</button></div><pre><code class="language-js">import { postJson } from &#39;@akito_tsukahara/outbound-policy/webhook&#39;;
+const root = &#39;/path/to/outbound-policy&#39;;
+const result = await postJson({
+  binary: root + &#39;/target/release/outbound-policy-webhook&#39;,
+  profile: root + &#39;/fixtures/webhook.json&#39;,
+  policy: root + &#39;/fixtures/webhook-policy.json&#39;
+}, { invoice: 42 });
+console.log(result.error);</code></pre></div>
+<div class="code-block"><div class="code-head"><span>check.php</span><button class="copy" type="button" hidden>Copy</button></div><pre><code class="language-php">&lt;?php
+$root = &#39;/path/to/outbound-policy&#39;;
+require $root . &#39;/integrations/php/Webhook.php&#39;;
+$hook = new OutboundPolicy\Webhook(
+    $root . &#39;/target/release/outbound-policy-webhook&#39;,
+    $root . &#39;/fixtures/webhook.json&#39;,
+    $root . &#39;/fixtures/webhook-policy.json&#39;
+);
+$result = $hook-&gt;postJson([&#39;invoice&#39; =&gt; 42]);
+echo $result[&#39;error&#39;];</code></pre></div>
+<div class="code-block"><div class="code-head"><span>Expected fixture result</span><button class="copy" type="button" hidden>Copy</button></div><pre><code class="language-text">address_forbidden</code></pre></div>
+<ul class="links"><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/fixtures/webhook.json">webhook.json</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/fixtures/webhook-policy.json">webhook-policy.json</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/research/verification.md">Isolated verification requirements</a></li></ul></section>
+<section id="laravel"><h2>Laravel service registration (illustrative)</h2>
+<p>After placing the trusted Webhook.php in the application and arranging autoloading, register a service in AppServiceProvider::register. Define these config entries yourself in config/outbound.php; use operator-controlled absolute paths, never request input. This snippet only constructs the wrapper and does not send. The application-specific Laravel integration has not been run here.</p>
+<div class="code-block"><div class="code-head"><span>AppServiceProvider.php — register()</span><button class="copy" type="button" hidden>Copy</button></div><pre><code class="language-php">$this-&gt;app-&gt;singleton(\OutboundPolicy\Webhook::class, function () {
+    return new \OutboundPolicy\Webhook(
+        config(&#39;outbound.binary&#39;),
+        config(&#39;outbound.profile&#39;),
+        config(&#39;outbound.policy&#39;)
+    );
+});</code></pre></div>
+<p>Restrict the configured files and executable to approved deployment changes, verify version/protocol during deployment, and use the service only for the explicitly reviewed fixed destination. Do not take a URL, binary or policy path from user-controlled requests. Do not bind this service as a transparent replacement for arbitrary HTTP calls.</p></section>
+<section id="result"><h2>Handle response, not just Allow</h2>
+<div class="table-wrap" tabindex="0"><table><thead><tr><th scope="col">Status / error</th><th scope="col">Meaning</th><th scope="col">Action</th></tr></thead><tbody><tr><th scope="row">HTTP 100–599 / null</th><td>Response received, even 3xx/5xx</td><td>Check application semantics; no automatic retry</td></tr><tr><th scope="row">null / known pre-send error</th><td>Known not sent</td><td>Review config, deny or guard reason</td></tr><tr><th scope="row">null / delivery_unknown</th><td>Delivery uncertain</td><td>Investigate without automatically replaying</td></tr><tr><th scope="row">audit_failed</th><td>Record failed, not transmission failure</td><td>Preserve separate result; do not replay</td></tr></tbody></table></div>
+<p>Unknown protocol/version, broken output or timeout can be delivery_unknown even when a request was sent. PHP is synchronous; do not assume a request can be cancelled after dispatch. For Rust HTTPS, execution.result and execution.audit are independent. Do not expose raw URLs, request body, headers, policy or exception text in diagnostics.</p>
+<ul class="links"><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/integrations.md">Full adapter contract</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/rust.md">Rust initialization and transport limits</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/docs/development/connection-guard.md">Connection guard conditions</a></li></ul></section>
+<nav class="pagination" aria-label="Previous and next"><a rel="prev" href="../rollout-inventory/index.html">Previous: Staged rollout and inventory cookbook</a><a rel="next" href="../cli-ide/index.html">Next: CLI and IDE operation reference</a></nav></main>
+<aside class="toc"><nav aria-label="On this page"><div class="nav-title">On this page</div><ul><li><a href="#choose">Choose the boundary</a></li><li><a href="#sender">Prepare a matching sender</a></li><li><a href="#blocked">Synthetic preflight only: blocked fixture</a></li><li><a href="#laravel">Laravel service registration (illustrative)</a></li><li><a href="#result">Handle response, not just Allow</a></li></ul></nav></aside></div>
+<footer><a href="../../index.html?lang=en">Outbound Policy</a><span>MIT licensed</span><a href="https://github.com/AkitoTsukahara/outbound-policy/issues/new/choose">Feedback</a></footer>
+</body></html>

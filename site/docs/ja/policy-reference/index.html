@@ -1,0 +1,83 @@
+<!doctype html>
+<!-- Generated from docs/user-guide/content.json by scripts/render-user-docs.cjs. Edit source, then regenerate. -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="厳密な許可宛先、通常ルール優先順位、通信しない合成観測での検証を解説します。">
+<title>ポリシー・理由コードリファレンス · Outbound Policy ドキュメント</title>
+<link rel="stylesheet" href="../../docs.css">
+<script defer src="../../docs.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">本文へ移動</a>
+<header class="top"><div class="top-inner"><a class="brand" href="../../../index.html?lang=ja">Outbound Policy</a><span class="version">v0.1.0</span><nav aria-label="プロジェクト"><a href="../index.html">ドキュメント</a><a href="https://github.com/AkitoTsukahara/outbound-policy">GitHub</a><a lang="en" hreflang="en" href="../../policy-reference/index.html">English</a></nav></div></header>
+<div class="layout">
+<aside class="sidebar"><nav aria-label="ドキュメントナビゲーション">
+<div class="nav-title">はじめに</div><ul><li><a href="../index.html">インストール</a></li><li><a href="../quickstart/index.html">クイックスタート</a></li><li><a href="../configuration/index.html">設定</a></li></ul>
+<div class="nav-title">利用・リファレンス</div><ul><li><a href="../usage/index.html">機能別ガイド</a></li><li><a href="index.html" aria-current="page">ポリシー・理由コードリファレンス</a></li><li><a href="../rollout-inventory/index.html">段階導入・通信棚卸し 実践ガイド</a></li><li><a href="../integrations-cookbook/index.html">Rust / Node.js / Laravel連携 実践ガイド</a></li><li><a href="../cli-ide/index.html">CLI・IDE操作リファレンス</a></li><li><a href="../reference/index.html">リファレンス・トラブル対応</a></li></ul>
+<div class="nav-title">プロジェクト</div><ul><li><a href="https://github.com/AkitoTsukahara/outbound-policy/releases/tag/v0.1.0">配布物</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/SUPPORT.md">サポート</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/SECURITY.md">セキュリティ報告</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/PRIVACY.md">プライバシー</a></li></ul>
+</nav></aside>
+<main id="main"><div class="breadcrumb">ドキュメント / v0.1.0</div><h1>ポリシー・理由コードリファレンス</h1><p class="lead">厳密な許可宛先、通常ルール優先順位、通信しない合成観測での検証を解説します。</p>
+<section id="fields"><h2>全設定項目</h2>
+<div class="table-wrap" tabindex="0"><table><thead><tr><th scope="col">キー</th><th scope="col">必須</th><th scope="col">意味</th></tr></thead><tbody><tr><th scope="row">schema_version</th><td>必須 / 1</td><td>契約バージョン。未知版はエラー。</td></tr><tr><th scope="row">policy_version</th><td>必須</td><td>管理者が付ける適用版。パッケージ版とは独立。ASCII英数字・._- の1〜64文字。</td></tr><tr><th scope="row">mode</th><td>必須</td><td>discovery / report_only / enforce。自動フォールバックしない。</td></tr><tr><th scope="row">rules</th><td>必須</td><td>通常ルール配列。空集合は許可しない。</td></tr><tr><th scope="row">id</th><td>各ルール必須</td><td>安定した一意ID。適用版と同じ構文。別用途に再利用しない。</td></tr><tr><th scope="row">effect</th><td>必須</td><td>allowまたはdeny。明示deny優先。</td></tr><tr><th scope="row">client</th><td>必須</td><td>完全一致クライアントID。同じID構文。信頼済みアプリコードで固定。</td></tr><tr><th scope="row">origin</th><td>必須</td><td>scheme://host[:port]。scheme・host・実効portで照合。パス・query・fragment・ワイルドカード不可。HTTP判定はオフラインのみで専用HTTPS送信対象外。</td></tr><tr><th scope="row">methods</th><td>必須</td><td>空でない完全一致メソッド。大小文字区別、GETはHEADを含まない。</td></tr><tr><th scope="row">path</th><td>任意</td><td>完全一致ASCIIパス（非ASCIIは符号化）。省略は全パス。末尾/区別、queryは照合対象外。曖昧符号化拒否。認可の代替ではない。</td></tr><tr><th scope="row">ips</th><td>任意</td><td>指定時は空でないIP/CIDR配列。CIDRはネットワークアドレス。IP条件でIPv4射影IPv6を正規化（Origin同一性とは別）。複数allowで候補を足し合わせない。</td></tr></tbody></table></div>
+<p>未知／重複キー・不正schema・ID重複・任意項目null・矛盾／不正条件は初期化エラー。ルール内各項目はAND、集合内はOR。並び順に依存せず同効果IDは昇順。ルール不一致はdeny。</p></section>
+<section id="matrix"><h2>完全一致・IP優先順位の再現例</h2>
+<p>同版ソースCLIを用意し作業用ディレクトリに2ファイルを保存。例示用ドメイン・IPは固定観測値のみで、CLIは名前解決・通信しません。</p>
+<div class="code-block"><div class="code-head"><span>matrix-policy.json</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-json">{
+  &quot;schema_version&quot;: 1,
+  &quot;policy_version&quot;: &quot;billing-09&quot;,
+  &quot;mode&quot;: &quot;enforce&quot;,
+  &quot;rules&quot;: [
+    {
+      &quot;id&quot;: &quot;notify-post&quot;,
+      &quot;effect&quot;: &quot;allow&quot;,
+      &quot;client&quot;: &quot;billing&quot;,
+      &quot;origin&quot;: &quot;https://notify.example&quot;,
+      &quot;methods&quot;: [
+        &quot;POST&quot;
+      ],
+      &quot;path&quot;: &quot;/v1/invoices&quot;,
+      &quot;ips&quot;: [
+        &quot;192.0.2.0/24&quot;
+      ]
+    },
+    {
+      &quot;id&quot;: &quot;notify-deny&quot;,
+      &quot;effect&quot;: &quot;deny&quot;,
+      &quot;client&quot;: &quot;billing&quot;,
+      &quot;origin&quot;: &quot;https://notify.example&quot;,
+      &quot;methods&quot;: [
+        &quot;POST&quot;
+      ],
+      &quot;path&quot;: &quot;/v1/invoices&quot;,
+      &quot;ips&quot;: [
+        &quot;192.0.2.8&quot;
+      ]
+    }
+  ]
+}</code></pre></div>
+<div class="code-block"><div class="code-head"><span>matrix-observations.jsonl</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-json">{&quot;client&quot;:&quot;billing&quot;,&quot;method&quot;:&quot;POST&quot;,&quot;raw_url&quot;:&quot;https://notify.example/v1/invoices&quot;,&quot;resolution&quot;:{&quot;complete&quot;:[&quot;192.0.2.1&quot;]}}
+{&quot;client&quot;:&quot;billing&quot;,&quot;method&quot;:&quot;POST&quot;,&quot;raw_url&quot;:&quot;https://notify.example/v1/invoices&quot;,&quot;resolution&quot;:{&quot;complete&quot;:[&quot;192.0.2.1&quot;,&quot;192.0.2.8&quot;]}}
+{&quot;client&quot;:&quot;billing&quot;,&quot;method&quot;:&quot;POST&quot;,&quot;raw_url&quot;:&quot;https://notify.example/v1/invoices&quot;,&quot;resolution&quot;:{&quot;complete&quot;:[&quot;192.0.2.1&quot;,&quot;198.51.100.1&quot;]}}
+{&quot;client&quot;:&quot;billing&quot;,&quot;method&quot;:&quot;POST&quot;,&quot;raw_url&quot;:&quot;https://notify.example/v1/invoices&quot;}
+{&quot;client&quot;:&quot;billing&quot;,&quot;method&quot;:&quot;POST&quot;,&quot;raw_url&quot;:&quot;https://notify.example/v1/invoices&quot;,&quot;resolution&quot;:&quot;incomplete&quot;}
+{&quot;client&quot;:&quot;billing&quot;,&quot;method&quot;:&quot;GET&quot;,&quot;raw_url&quot;:&quot;https://notify.example/v1/invoices&quot;,&quot;resolution&quot;:{&quot;complete&quot;:[&quot;192.0.2.1&quot;]}}
+{&quot;client&quot;:&quot;billing&quot;,&quot;method&quot;:&quot;POST&quot;,&quot;raw_url&quot;:&quot;https://notify.example:444/v1/invoices&quot;,&quot;resolution&quot;:{&quot;complete&quot;:[&quot;192.0.2.1&quot;]}}
+{&quot;client&quot;:&quot;billing&quot;,&quot;method&quot;:&quot;POST&quot;,&quot;raw_url&quot;:&quot;https://notify.example/v1/invoices/&quot;,&quot;resolution&quot;:{&quot;complete&quot;:[&quot;192.0.2.1&quot;]}}
+{&quot;client&quot;:&quot;billing&quot;,&quot;method&quot;:&quot;POST&quot;,&quot;raw_url&quot;:&quot;https://notify.example/v1/invoices?demo=1&quot;,&quot;resolution&quot;:{&quot;complete&quot;:[&quot;192.0.2.1&quot;]}}
+{&quot;client&quot;:&quot;billing&quot;,&quot;method&quot;:&quot;POST&quot;,&quot;raw_url&quot;:&quot;https://notify.example/v1/invoices#fragment&quot;,&quot;resolution&quot;:{&quot;complete&quot;:[&quot;192.0.2.1&quot;]}}</code></pre></div>
+<div class="code-block"><div class="code-head"><span>Terminal</span><button class="copy" type="button" hidden>コピー</button></div><pre><code class="language-sh">outbound-policy validate matrix-policy.json
+outbound-policy --json evaluate matrix-policy.json matrix-observations.jsonl</code></pre></div>
+<div class="table-wrap" tabindex="0"><table><thead><tr><th scope="col">行</th><th scope="col">判定</th><th scope="col">理由</th><th scope="col">ルールID</th></tr></thead><tbody><tr><th scope="row">1</th><td>allow</td><td>explicit_allow</td><td>notify-post</td></tr><tr><th scope="row">2</th><td>deny</td><td>explicit_deny</td><td>notify-deny</td></tr><tr><th scope="row">3</th><td>deny</td><td>no_match</td><td>—</td></tr><tr><th scope="row">4</th><td>pending</td><td>needs_resolution</td><td>—</td></tr><tr><th scope="row">5</th><td>invalid</td><td>dns_incomplete</td><td>—</td></tr><tr><th scope="row">6</th><td>deny</td><td>no_match</td><td>—</td></tr><tr><th scope="row">7</th><td>deny</td><td>no_match</td><td>—</td></tr><tr><th scope="row">8</th><td>deny</td><td>no_match</td><td>—</td></tr><tr><th scope="row">9</th><td>allow</td><td>explicit_allow</td><td>notify-post</td></tr><tr><th scope="row">10</th><td>invalid</td><td>invalid_url</td><td>—</td></tr></tbody></table></div>
+<p>pending／invalidが拒否（終了1）に優先するため evaluate の期待終了4。2行目はallowが全IPを含んでも明示deny、3行目は全候補条件不成立、9行目のqueryは照合対象外。通信・接続ガード判定を意味しません。</p></section>
+<section id="reason-codes"><h2>全通常判定理由コード</h2>
+<div class="table-wrap" tabindex="0"><table><thead><tr><th scope="col">判定</th><th scope="col">理由</th><th scope="col">意味</th></tr></thead><tbody><tr><th scope="row">allow</th><td>explicit_allow</td><td>許可ルール一致、決定に影響するdenyや未解決要件なし。</td></tr><tr><th scope="row">deny</th><td>explicit_deny</td><td>deny一致。該当deny IDを返す。</td></tr><tr><th scope="row">deny</th><td>no_match</td><td>通常allowが適用できない（未解決のdeny候補だけの場合も）。</td></tr><tr><th scope="row">pending</th><td>needs_resolution</td><td>IP条件で結果が変わり得て完全解決なし。</td></tr><tr><th scope="row">invalid</th><td>invalid_url</td><td>URLの解析または入力制約違反。</td></tr><tr><th scope="row">invalid</th><td>invalid_request</td><td>クライアントIDまたはメソッドトークン不正。</td></tr><tr><th scope="row">invalid</th><td>parser_mismatch</td><td>アダプターの解釈不一致またはIPリテラル観測不整合。</td></tr><tr><th scope="row">invalid</th><td>dns_incomplete</td><td>ホスト名の解決が不完全または候補ゼロ。</td></tr></tbody></table></div>
+<p>Decision.reasonはこの8種類だけ。接続・送達・記録の理由とは別。Pending/Invalidを許可に変換しない。ルール検証エラーはConfigErrorでありDecisionを捏造しない。</p></section>
+<section id="boundary"><h2>名前解決・送信境界</h2>
+<p>resolution省略はnot_run。completeは全終端IP、incomplete／空はinvalid。IPリテラルはDNS不要で観測不整合はparser_mismatch。evaluate_with_urlはアダプターのURL解釈を比較するがHost・peer・TLS検証は行わない。生URL・設定を診断やログに残さない。</p>
+<ul class="links"><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/SPEC.md">判定契約</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/THREAT_MODEL.md">脅威モデル・接続条件</a></li><li><a href="https://github.com/AkitoTsukahara/outbound-policy/blob/main/crates/core/tests/contracts.rs">設定・判定契約試験</a></li></ul></section>
+<nav class="pagination" aria-label="前後のページ"><a rel="prev" href="../usage/index.html">前へ：機能別ガイド</a><a rel="next" href="../rollout-inventory/index.html">次へ：段階導入・通信棚卸し 実践ガイド</a></nav></main>
+<aside class="toc"><nav aria-label="このページの内容"><div class="nav-title">このページの内容</div><ul><li><a href="#fields">全設定項目</a></li><li><a href="#matrix">完全一致・IP優先順位の再現例</a></li><li><a href="#reason-codes">全通常判定理由コード</a></li><li><a href="#boundary">名前解決・送信境界</a></li></ul></nav></aside></div>
+<footer><a href="../../../index.html?lang=ja">Outbound Policy</a><span>MITライセンス</span><a href="https://github.com/AkitoTsukahara/outbound-policy/issues/new/choose">フィードバック</a></footer>
+</body></html>
